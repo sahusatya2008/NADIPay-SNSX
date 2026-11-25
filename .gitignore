@@ -29,5 +29,5 @@ Thumbs.db
 .idea/
 coverage/
 
-# Compiled release artifacts are intentionally kept for download.
-!dist/*.apk
+# Large binaries are attached to the private GitHub Release, not stored in Git.
+dist/*.apk

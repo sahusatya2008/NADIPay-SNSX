@@ -26,8 +26,8 @@ No real money moves. No real bank, UPI, NPCI or RBI rail is contacted. Every bal
 | Surface | Technology | URL / artifact | Purpose |
 | --- | --- | --- | --- |
 | Admin control room | Vanilla ES modules, server-rendered shell | `/admin` | The **only** web experience. Full visibility and control of users, notes, payments, flags, alerts, disputes, settlements, terminals, bank accounts, links, link requests, money requests and audit. |
-| Nadi Pay | Kotlin Android app | `dist/nadi-pay-android.apk` | Customer + merchant wallet: auth, consent, KYC, same-mobile bank linking, real per-user signed notes, offline payments, acceptance, risk lab, activity. |
-| SNSX Bank | Kotlin Android app | `dist/snsx-bank-android.apk` | Virtual bank: customer accounts, admin-approved credits, incoming Nadi link accept/reject, link state, ledger activity. |
+| Nadi Pay | Kotlin Android app | `dist/nadi-pay-android.apk` · private Release `v1.0.0` | Customer + merchant wallet: auth, consent, KYC, same-mobile bank linking, real per-user signed notes, offline payments, acceptance, risk lab, activity. |
+| SNSX Bank | Kotlin Android app | `dist/snsx-bank-android.apk` · private Release `v1.0.0` | Virtual bank: customer accounts, admin-approved credits, incoming Nadi link accept/reject, link state, ledger activity. |
 | Backend API | Node.js `node:sqlite` | `/api/*` | Single source of truth shared by both apps and the admin console. |
 | Landing | HTTP redirect | `/` → `/admin` | Operations-first default. |
 | Web customer app | Intentionally removed | `/app` → `410 Gone` | Customers and merchants use the Android APKs only. |
@@ -292,7 +292,7 @@ A Bloom false positive causes a declined sale, never a silent accept. That asymm
 
 ## 9. Android release artifacts
 
-Both modules pass lint and assemble in a single Gradle invocation.
+Both modules pass lint and assemble in a single Gradle invocation. The compiled binaries are attached to the **private GitHub Release `v1.0.0`** in this repository; local copies remain in `dist/` for installation. Large binaries are intentionally kept out of the Git tree so clones stay fast. See [`dist/README.md`](dist/README.md).
 
 ```bash
 export JAVA_HOME=/path/to/jdk-17
