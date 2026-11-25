@@ -131,7 +131,7 @@ flowchart LR
 ├── docs/            ARCHITECTURE · PROTOCOL · THREAT_MODEL · COMPLIANCE · DEPLOYMENT · RBI_DEMO_SCRIPT
 ├── dist/            installable APK artifacts
 ├── Dockerfile / docker-compose.yml
-└── COPYRIGHT.md     binding restricted-rights notice
+└── RIGHTS.md        binding restricted-rights notice
 ```
 
 ---
