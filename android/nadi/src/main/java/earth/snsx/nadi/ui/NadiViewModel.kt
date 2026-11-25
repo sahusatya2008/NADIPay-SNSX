@@ -84,6 +84,7 @@ class NadiViewModel(private val app: NadiApp) : AndroidViewModel(app) {
             merchants = snapshot.merchants,
             alerts = snapshot.alerts,
             summary = snapshot.summary,
+            amanatRequests = snapshot.amanatRequests,
             termsVersion = snapshot.termsVersion,
             demoOtp = snapshot.demoOtp,
             demoPin = snapshot.demoPin,
@@ -181,6 +182,27 @@ class NadiViewModel(private val app: NadiApp) : AndroidViewModel(app) {
             publish(repo.requestBankLink(accountId))
             _state.value = _state.value.copy(
                 message = "Bank link request sent. Approve it in the SNSX Bank app.",
+            )
+        }
+    }
+
+    fun refreshAmanatRequests() = viewModelScope.launch {
+        action { publish(repo.refreshAmanatRequests()) }
+    }
+
+    fun decideAmanatRequest(
+        id: String,
+        accept: Boolean,
+        reason: String? = null,
+    ) = viewModelScope.launch {
+        action {
+            publish(repo.decideAmanatRequest(id, accept, reason))
+            _state.value = _state.value.copy(
+                message = if (accept) {
+                    "Amanat connection approved for Nadi Pay. Identity only — no money moved."
+                } else {
+                    "Amanat connection request rejected in Nadi Pay."
+                },
             )
         }
     }

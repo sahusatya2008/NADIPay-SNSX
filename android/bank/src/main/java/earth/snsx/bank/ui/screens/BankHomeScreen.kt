@@ -45,6 +45,10 @@ fun BankHomeScreen(viewModel: BankViewModel, navController: NavHostController) {
     val state by viewModel.state.collectAsState()
     val totalPaise = state.accounts.sumOf { it.balancePaise }
     val user = state.user
+    val pendingAmanat = state.amanatRequests.count {
+        it.status.equals("pending", ignoreCase = true) &&
+            it.provider.equals("SNSX_BANK", ignoreCase = true)
+    }
 
     BankScaffold(
         title = "SNSX Bank",
@@ -104,6 +108,15 @@ fun BankHomeScreen(viewModel: BankViewModel, navController: NavHostController) {
             SecondaryButton(
                 text = "Link / unlink Nadi Pay",
                 onClick = { navController.navigate("link") },
+            )
+            Spacer(Modifier.height(8.dp))
+            SecondaryButton(
+                text = if (pendingAmanat > 0) {
+                    "Amanat connection requests ($pendingAmanat)"
+                } else {
+                    "Amanat connection requests"
+                },
+                onClick = { navController.navigate("amanat-requests") },
             )
 
             Spacer(Modifier.height(16.dp))

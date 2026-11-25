@@ -128,6 +128,7 @@ fun HomeScreen(viewModel: NadiViewModel, navController: NavHostController, state
                 "Load signed notes" to "load",
                 "My notes" to "notes",
                 "Bank link" to "link",
+                "Amanat requests" to "amanat",
                 "Accept payment" to "accept",
                 "Risk lab" to "lab",
                 "Activity" to "activity",

@@ -85,4 +85,17 @@ interface BankApiService {
         @Header("Authorization") auth: String,
         @Body body: MoneyRequestRequest,
     ): MoneyRequestResponse
+
+    @GET("api/amanat/requests")
+    suspend fun amanatRequests(
+        @Header("Authorization") auth: String,
+        @Query("provider") provider: String,
+    ): AmanatRequestsResponse
+
+    @POST("api/amanat/requests/{id}/decide")
+    suspend fun decideAmanatRequest(
+        @Header("Authorization") auth: String,
+        @Path("id") id: String,
+        @Body body: AmanatDecisionRequest,
+    ): AmanatDecisionResponse
 }

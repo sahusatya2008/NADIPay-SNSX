@@ -10,6 +10,7 @@ import androidx.navigation.compose.rememberNavController
 import earth.snsx.nadi.ui.components.NadiEvents
 import earth.snsx.nadi.ui.screens.AcceptScreen
 import earth.snsx.nadi.ui.screens.ActivityScreen
+import earth.snsx.nadi.ui.screens.AmanatScreen
 import earth.snsx.nadi.ui.screens.AuthScreen
 import earth.snsx.nadi.ui.screens.BankLinkScreen
 import earth.snsx.nadi.ui.screens.HomeScreen
@@ -48,6 +49,7 @@ fun NadiNavHost(viewModel: NadiViewModel) {
         composable("load") { LoadNotesScreen(viewModel, navController, state) }
         composable("notes") { NotesScreen(viewModel, navController, state) }
         composable("link") { BankLinkScreen(viewModel, navController, state) }
+        composable("amanat") { AmanatScreen(viewModel, navController, state) }
         composable("pay") { PayScreen(viewModel, navController, state) }
         composable("accept") { AcceptScreen(viewModel, navController, state) }
         composable("lab") { LabScreen(viewModel, navController, state) }

@@ -23,6 +23,7 @@ data class Snapshot(
     val merchants: List<MerchantView> = emptyList(),
     val alerts: List<AlertView> = emptyList(),
     val summary: MerchantSummary? = null,
+    val amanatRequests: List<AmanatRequestView> = emptyList(),
     val termsVersion: String = "nadi-offline-terms-v1.2",
     val demoOtp: String = "123456",
     val demoPin: String = "1234",
@@ -183,6 +184,11 @@ class NadiRepository(private val context: Context, private val store: NadiStore)
         } else {
             null
         }
+        val amanat = try {
+            amanatRequestViews(NadiJson.map(network { api.amanatRequests(auth(), "NADI_PAY") }))
+        } catch (e: Exception) {
+            cached.amanatRequests
+        }
         cached = cached.copy(
             wallet = wallet,
             bankLinkState = bankLink,
@@ -190,6 +196,7 @@ class NadiRepository(private val context: Context, private val store: NadiStore)
             transactions = payments,
             alerts = alerts,
             summary = summary,
+            amanatRequests = amanat,
         )
         return snapshot()
     }
@@ -211,6 +218,27 @@ class NadiRepository(private val context: Context, private val store: NadiStore)
         val body = if (accountId.isNullOrBlank()) emptyMap<String, Any?>() else mapOf("accountId" to accountId)
         network { api.requestBankLink(auth(), NadiJson.obj(body)) }
         return refreshAll()
+    }
+
+    /** Amanat requests addressed to the Nadi Pay app for this signed-in user. */
+    suspend fun refreshAmanatRequests(): Snapshot {
+        val result = NadiJson.map(network { api.amanatRequests(auth(), "NADI_PAY") })
+        cached = cached.copy(amanatRequests = amanatRequestViews(result))
+        return snapshot()
+    }
+
+    suspend fun decideAmanatRequest(
+        id: String,
+        accept: Boolean,
+        reason: String?,
+    ): Snapshot {
+        val body = mutableMapOf<String, Any?>(
+            "accept" to accept,
+            "provider" to "NADI_PAY",
+        )
+        reason?.trim()?.takeIf { it.isNotBlank() }?.let { body["reason"] = it }
+        network { api.decideAmanatRequest(auth(), id, NadiJson.obj(body)) }
+        return refreshAmanatRequests()
     }
 
     suspend fun changeRole(role: String, businessName: String?, category: String?, city: String?): Snapshot {
@@ -467,6 +495,39 @@ class NadiRepository(private val context: Context, private val store: NadiStore)
             reason = NadiJson.string(map, "reason"),
         )
     }
+
+    private fun amanatRequestViews(map: Map<String, Any?>): List<AmanatRequestView> =
+        NadiJson.objectListAny(map["requests"]).map { item ->
+            val linkMap = NadiJson.objectListAny(listOf(item["link"])).firstOrNull()
+            AmanatRequestView(
+                id = NadiJson.string(item, "id") ?: "",
+                requestRef = NadiJson.string(item, "requestRef") ?: "",
+                amanatUserId = NadiJson.string(item, "amanatUserId") ?: "",
+                amanatName = NadiJson.string(item, "amanatName") ?: "",
+                amanatPhoneMasked = NadiJson.string(item, "amanatPhoneMasked") ?: "",
+                provider = NadiJson.string(item, "provider") ?: "",
+                providerLabel = NadiJson.string(item, "providerLabel") ?: "",
+                nadiUserId = NadiJson.string(item, "nadiUserId") ?: "",
+                accountId = NadiJson.string(item, "accountId"),
+                accountRef = NadiJson.string(item, "accountRef") ?: "",
+                accountRefMasked = NadiJson.string(item, "accountRefMasked") ?: "",
+                holderName = NadiJson.string(item, "holderName") ?: "",
+                status = NadiJson.string(item, "status") ?: "pending",
+                note = NadiJson.string(item, "note"),
+                reason = NadiJson.string(item, "reason"),
+                createdAt = NadiJson.long(item, "createdAt") ?: 0,
+                decidedAt = NadiJson.long(item, "decidedAt"),
+                decidedBy = NadiJson.string(item, "decidedBy"),
+                link = linkMap?.let {
+                    AmanatLinkView(
+                        id = NadiJson.string(it, "id") ?: "",
+                        status = NadiJson.string(it, "status") ?: "",
+                        createdAt = NadiJson.long(it, "createdAt") ?: 0,
+                        revokedAt = NadiJson.long(it, "revokedAt"),
+                    )
+                },
+            )
+        }
 
     private fun userOf(map: Map<String, Any?>): NadiUser = NadiUser(
         id = NadiJson.string(map, "id") ?: "",

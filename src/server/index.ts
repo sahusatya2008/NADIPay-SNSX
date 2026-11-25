@@ -48,6 +48,18 @@ import {
   unlinkBankAccount,
 } from "./bank.ts";
 import {
+  accountsForPhone,
+  appLinkRequests,
+  cancelLinkRequest,
+  createLinkRequest,
+  decideAppLinkRequest,
+  integrationHealth,
+  integrationKeyValid,
+  listLinkRequests,
+  revokeAppLink,
+  revokeLink,
+} from "./amanat.ts";
+import {
   alertsFor,
   createDispute,
   DEMO,
@@ -224,6 +236,74 @@ const handler = async (req: IncomingMessage, res: ServerResponse) => {
 
   try {
     if (path === "/health") return json(res, 200, { ok: true, service: "nadi-pay", version: "1.0.0", timestamp: now() });
+
+    /* ---------------- Amanat Pay Gateway integration ---------------- */
+    // Server-to-server API. Only Nadi Admin owns these records; Amanat never
+    // writes an account or an acceptance.
+    if (path.startsWith("/api/amanat/integration/")) {
+      const headerKey = req.headers["x-amanat-key"];
+      const suppliedKey = Array.isArray(headerKey) ? headerKey[0] : headerKey ?? bearer(req);
+      if (!integrationKeyValid(suppliedKey)) {
+        return json(res, 401, { error: "valid Amanat integration key required" });
+      }
+      if (req.method === "GET" && path === "/api/amanat/integration/health") {
+        return json(res, 200, integrationHealth(db));
+      }
+      if (req.method === "GET" && path === "/api/amanat/integration/accounts") {
+        return json(res, 200, accountsForPhone(db, url.searchParams.get("phone")));
+      }
+      if (req.method === "GET" && path === "/api/amanat/integration/link-requests") {
+        const amanatUserId = url.searchParams.get("amanatUserId");
+        if (!amanatUserId) return error(res, 400, "amanatUserId is required");
+        return json(res, 200, listLinkRequests(db, amanatUserId));
+      }
+      if (req.method === "POST" && path === "/api/amanat/integration/link-requests") {
+        return json(res, 201, createLinkRequest(db, await readJson(req)));
+      }
+      const cancelIntegration = path.match(/^\/api\/amanat\/integration\/link-requests\/([^/]+)\/cancel$/);
+      if (req.method === "POST" && cancelIntegration) {
+        return json(res, 200, cancelLinkRequest(db, cancelIntegration[1]!));
+      }
+      const revokeIntegration = path.match(/^\/api\/amanat\/integration\/link-requests\/([^/]+)\/revoke$/);
+      if (req.method === "POST" && revokeIntegration) {
+        return json(res, 200, revokeLink(db, revokeIntegration[1]!));
+      }
+      return error(res, 404, "integration route not found");
+    }
+
+    // Android-app surface. The authenticated SNSX Bank / Nadi user is the only
+    // party allowed to accept or reject these requests.
+    if (req.method === "GET" && path === "/api/amanat/requests") {
+      const user = requireUser(req, res);
+      if (!user) return;
+      return json(res, 200, appLinkRequests(db, String(user.id), url.searchParams.get("provider")));
+    }
+    const appDecision = path.match(/^\/api\/amanat\/requests\/([^/]+)\/decide$/);
+    if (req.method === "POST" && appDecision) {
+      const user = requireUser(req, res);
+      if (!user) return;
+      const body = await readJson(req);
+      if (typeof body.accept !== "boolean") return error(res, 400, "accept must be true or false");
+      return json(
+        res,
+        200,
+        decideAppLinkRequest(
+          db,
+          String(user.id),
+          appDecision[1]!,
+          body.accept,
+          body.reason ? String(body.reason) : undefined,
+          body.provider,
+        ),
+      );
+    }
+    const appRevoke = path.match(/^\/api\/amanat\/requests\/([^/]+)\/revoke$/);
+    if (req.method === "POST" && appRevoke) {
+      const user = requireUser(req, res);
+      if (!user) return;
+      const body = await readJson(req);
+      return json(res, 200, revokeAppLink(db, String(user.id), appRevoke[1]!, body.provider));
+    }
 
     if (path.startsWith("/api/meta") && req.method === "GET") {
       const issuer = getIssuer(db);

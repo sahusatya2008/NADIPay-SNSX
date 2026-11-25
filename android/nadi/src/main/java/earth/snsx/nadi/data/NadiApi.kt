@@ -6,6 +6,8 @@ import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.POST
+import retrofit2.http.Path
+import retrofit2.http.Query
 
 /** Thin Retrofit contract. Every response is a JSON tree converted by NadiJson. */
 interface NadiApiService {
@@ -71,4 +73,17 @@ interface NadiApiService {
 
     @GET("api/transactions")
     suspend fun transactions(@Header("Authorization") auth: String): JsonElement
+
+    @GET("api/amanat/requests")
+    suspend fun amanatRequests(
+        @Header("Authorization") auth: String,
+        @Query("provider") provider: String,
+    ): JsonElement
+
+    @POST("api/amanat/requests/{id}/decide")
+    suspend fun decideAmanatRequest(
+        @Header("Authorization") auth: String,
+        @Path("id") id: String,
+        @Body body: JsonObject,
+    ): JsonElement
 }

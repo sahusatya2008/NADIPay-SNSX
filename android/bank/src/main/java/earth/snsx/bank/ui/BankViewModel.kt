@@ -45,6 +45,7 @@ class BankViewModel(app: Application) : AndroidViewModel(app) {
                 runCatching { refreshMe() }.onFailure { report(it) }
                 runCatching { fetchAccounts() }.onFailure { report(it) }
                 runCatching { fetchRequests() }.onFailure { report(it) }
+                runCatching { fetchAmanatRequests() }.onFailure { report(it) }
             }
         }
     }
@@ -107,6 +108,7 @@ class BankViewModel(app: Application) : AndroidViewModel(app) {
             runCatching { refreshMe() }.onFailure { report(it) }
             runCatching { fetchAccounts() }.onFailure { report(it) }
             runCatching { fetchRequests() }.onFailure { report(it) }
+            runCatching { fetchAmanatRequests() }.onFailure { report(it) }
         }
     }
 
@@ -138,6 +140,7 @@ class BankViewModel(app: Application) : AndroidViewModel(app) {
             refreshMe()
             fetchAccounts()
             fetchRequests()
+            runCatching { fetchAmanatRequests() }.onFailure { report(it) }
             _state.update { it.copy(info = "Bank data refreshed from the server.") }
         }
     }
@@ -153,6 +156,13 @@ class BankViewModel(app: Application) : AndroidViewModel(app) {
             fetchRequests()
             fetchAccounts()
             _state.update { it.copy(info = "Requests and account balances refreshed.") }
+        }
+    }
+
+    fun refreshAmanatRequests() {
+        launch(busy = true) {
+            fetchAmanatRequests()
+            _state.update { it.copy(info = "Amanat requests refreshed.") }
         }
     }
 
@@ -278,6 +288,26 @@ class BankViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun decideAmanatRequest(requestId: String, accept: Boolean, reason: String? = null) {
+        launch {
+            val result = repo.decideAmanatRequest(
+                requestId,
+                accept,
+                reason?.trim()?.takeIf { it.isNotBlank() },
+            )
+            _state.update {
+                it.copy(
+                    info = if (accept) {
+                        "Amanat connection approved for SNSX Bank. ${result.linkId?.let { id -> "Link $id is active." } ?: ""}".trim()
+                    } else {
+                        "Amanat connection request rejected in SNSX Bank."
+                    },
+                )
+            }
+            fetchAmanatRequests()
+        }
+    }
+
     fun requestMoney(accountId: String, amountRupees: String, reason: String) {
         val rupees = amountRupees.trim().toDoubleOrNull()
         val paise = if (rupees == null) 0L else (rupees * 100).roundToLong()
@@ -356,6 +386,11 @@ class BankViewModel(app: Application) : AndroidViewModel(app) {
         val links = repo.linkRequests()
         val money = repo.moneyRequests()
         _state.update { it.copy(linkRequests = links, moneyRequests = money) }
+    }
+
+    private suspend fun fetchAmanatRequests() {
+        val requests = repo.amanatRequests()
+        _state.update { it.copy(amanatRequests = requests) }
     }
 
     private suspend fun fetchDetail(id: String) {

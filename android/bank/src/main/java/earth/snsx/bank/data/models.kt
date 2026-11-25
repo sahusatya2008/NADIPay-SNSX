@@ -155,6 +155,51 @@ data class MoneyRequestRequest(
 
 data class MoneyRequestResponse(val request: MoneyRequest? = null)
 
+/** Amanat Pay connection requests, delivered only to the owning Android app. */
+
+data class AmanatLink(
+    val id: String = "",
+    val status: String = "",
+    val createdAt: Long = 0L,
+    val revokedAt: Long? = null,
+)
+
+data class AmanatRequest(
+    val id: String = "",
+    val requestRef: String = "",
+    val amanatUserId: String = "",
+    val amanatName: String = "",
+    val amanatPhoneMasked: String = "",
+    val provider: String = "",
+    val providerLabel: String = "",
+    val nadiUserId: String = "",
+    val accountId: String? = null,
+    val accountRef: String = "",
+    val accountRefMasked: String = "",
+    val holderName: String = "",
+    val status: String = "pending",
+    val note: String? = null,
+    val reason: String? = null,
+    val createdAt: Long = 0L,
+    val decidedAt: Long? = null,
+    val decidedBy: String? = null,
+    val link: AmanatLink? = null,
+)
+
+data class AmanatRequestsResponse(val requests: List<AmanatRequest> = emptyList())
+
+data class AmanatDecisionRequest(
+    val accept: Boolean,
+    val reason: String? = null,
+    val provider: String = "SNSX_BANK",
+)
+
+data class AmanatDecisionResponse(
+    val request: AmanatRequest? = null,
+    val linkId: String? = null,
+    val status: String = "",
+)
+
 data class OkResponse(val ok: Boolean = false)
 
 data class ApiError(val error: String? = null, val message: String? = null)
@@ -178,4 +223,5 @@ data class BankUiState(
     val lastLink: BankLinkDetail? = null,
     val linkRequests: List<IncomingLinkRequest> = emptyList(),
     val moneyRequests: List<MoneyRequest> = emptyList(),
+    val amanatRequests: List<AmanatRequest> = emptyList(),
 )

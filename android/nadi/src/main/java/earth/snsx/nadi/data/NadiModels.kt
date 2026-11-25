@@ -166,6 +166,37 @@ data class BankLinkStateView(
     val reason: String? = null,
 )
 
+/** Amanat Pay requests delivered only to the registered Nadi Pay app user. */
+
+data class AmanatLinkView(
+    val id: String = "",
+    val status: String = "",
+    val createdAt: Long = 0,
+    val revokedAt: Long? = null,
+)
+
+data class AmanatRequestView(
+    val id: String = "",
+    val requestRef: String = "",
+    val amanatUserId: String = "",
+    val amanatName: String = "",
+    val amanatPhoneMasked: String = "",
+    val provider: String = "",
+    val providerLabel: String = "",
+    val nadiUserId: String = "",
+    val accountId: String? = null,
+    val accountRef: String = "",
+    val accountRefMasked: String = "",
+    val holderName: String = "",
+    val status: String = "pending",
+    val note: String? = null,
+    val reason: String? = null,
+    val createdAt: Long = 0,
+    val decidedAt: Long? = null,
+    val decidedBy: String? = null,
+    val link: AmanatLinkView? = null,
+)
+
 data class NadiUiState(
     val route: String = "splash",
     val authed: Boolean = false,
@@ -176,6 +207,7 @@ data class NadiUiState(
     val merchants: List<MerchantView> = emptyList(),
     val alerts: List<AlertView> = emptyList(),
     val summary: MerchantSummary? = null,
+    val amanatRequests: List<AmanatRequestView> = emptyList(),
     val pendingReceipts: List<Map<String, Any?>> = emptyList(),
     val spentIds: Set<String> = emptySet(),
     val lastIntent: String? = null,

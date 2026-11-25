@@ -9,6 +9,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import earth.snsx.bank.ui.screens.BankAccountScreen
 import earth.snsx.bank.ui.screens.BankAddMoneyScreen
+import earth.snsx.bank.ui.screens.BankAmanatRequestsScreen
 import earth.snsx.bank.ui.screens.BankAuthScreen
 import earth.snsx.bank.ui.screens.BankCreateAccountScreen
 import earth.snsx.bank.ui.screens.BankHomeScreen
@@ -58,6 +59,9 @@ fun BankNavHost(viewModel: BankViewModel) {
                 navController = navController,
                 preselectedAccountId = entry.arguments?.getString("accountId"),
             )
+        }
+        composable("amanat-requests") {
+            BankAmanatRequestsScreen(viewModel = viewModel, navController = navController)
         }
     }
 }

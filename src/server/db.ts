@@ -228,6 +228,42 @@ export function migrate(db: DB): void {
       decided_by TEXT
     );
 
+    -- Amanat Pay Gateway identity-link requests. These are deliberately
+    -- separate from Nadi↔SNSX bank_link_requests: an Amanat user is not a Nadi
+    -- user, and a decision must happen in the SNSX Bank or Nadi Android app.
+    CREATE TABLE IF NOT EXISTS amanat_link_requests (
+      id TEXT PRIMARY KEY,
+      request_ref TEXT NOT NULL UNIQUE,
+      amanat_user_id TEXT NOT NULL,
+      amanat_name TEXT NOT NULL,
+      amanat_phone TEXT NOT NULL,
+      provider TEXT NOT NULL,
+      nadi_user_id TEXT NOT NULL,
+      account_id TEXT,
+      account_ref TEXT NOT NULL,
+      account_ref_masked TEXT NOT NULL,
+      holder_name TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      note TEXT,
+      reason TEXT,
+      created_at INTEGER NOT NULL,
+      decided_at INTEGER,
+      decided_by TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS amanat_links (
+      id TEXT PRIMARY KEY,
+      request_id TEXT NOT NULL UNIQUE,
+      amanat_user_id TEXT NOT NULL,
+      provider TEXT NOT NULL,
+      nadi_user_id TEXT NOT NULL,
+      account_id TEXT,
+      account_ref TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'active',
+      created_at INTEGER NOT NULL,
+      revoked_at INTEGER
+    );
+
     CREATE TABLE IF NOT EXISTS bank_txns (
       id TEXT PRIMARY KEY,
       account_id TEXT NOT NULL,
@@ -262,6 +298,12 @@ export function migrate(db: DB): void {
     CREATE INDEX IF NOT EXISTS idx_note_events_note ON note_events(note_id, created_at);
     CREATE INDEX IF NOT EXISTS idx_bank_link_requests_account ON bank_link_requests(account_id, status, created_at);
     CREATE INDEX IF NOT EXISTS idx_bank_money_requests_status ON bank_money_requests(status, created_at);
+    CREATE INDEX IF NOT EXISTS idx_amanat_requests_user ON amanat_link_requests(amanat_user_id, created_at);
+    CREATE INDEX IF NOT EXISTS idx_amanat_requests_app ON amanat_link_requests(nadi_user_id, provider, status, created_at);
+    CREATE INDEX IF NOT EXISTS idx_amanat_links_user ON amanat_links(amanat_user_id, status);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_amanat_links_active
+      ON amanat_links(amanat_user_id, provider, COALESCE(account_id, nadi_user_id))
+      WHERE status = 'active';
   `);
 
   const alertColumns = db.prepare("PRAGMA table_info(alerts)").all() as { name: string }[];

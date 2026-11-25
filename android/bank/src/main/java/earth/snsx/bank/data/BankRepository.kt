@@ -125,6 +125,18 @@ class BankRepository(context: Context) {
         else api.rejectLinkRequest(authHeader(), id, LinkDecisionRequest(reason))
     }
 
+    suspend fun amanatRequests(): List<AmanatRequest> = call {
+        api.amanatRequests(authHeader(), "SNSX_BANK").requests
+    }
+
+    suspend fun decideAmanatRequest(id: String, accept: Boolean, reason: String?): AmanatDecisionResponse = call {
+        api.decideAmanatRequest(
+            authHeader(),
+            id,
+            AmanatDecisionRequest(accept = accept, reason = reason, provider = "SNSX_BANK"),
+        )
+    }
+
     suspend fun moneyRequests(): List<MoneyRequest> = call { api.moneyRequests(authHeader()) }.requests
 
     suspend fun createMoneyRequest(accountId: String, amountPaise: Long, reason: String?): MoneyRequest? =
