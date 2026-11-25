@@ -1,0 +1,195 @@
+package earth.snsx.nadi.data
+
+data class NadiUser(
+    val id: String = "",
+    val name: String = "",
+    val phone: String = "",
+    val role: String = "customer",
+    val kycStatus: String = "pending",
+    val bankBalance: Long = 0,
+    val vpa: String? = null,
+    val trustScore: Long = 0,
+    val businessName: String? = null,
+    val category: String? = null,
+    val city: String? = null,
+    val consentVersion: String? = null,
+    val deviceKeyId: String? = null,
+) {
+    val isMerchant: Boolean get() = role == "merchant" || role == "both"
+}
+
+data class NoteView(
+    val id: String,
+    val serial: Long,
+    val value: Long,
+    val expiresAt: Long,
+    val profile: String,
+    val cert: Map<String, Any?>,
+)
+
+data class WalletView(
+    val floatPaise: Long = 0,
+    val bankBalancePaise: Long = 0,
+    val notes: List<NoteView> = emptyList(),
+    val perTxnPaise: Long = 50_000,
+    val capPaise: Long = 200_000,
+    val pendingCount: Long = 0,
+    val pendingPaise: Long = 0,
+)
+
+data class MerchantView(
+    val id: String = "",
+    val name: String = "",
+    val ownerName: String = "",
+    val vpa: String? = null,
+    val category: String? = null,
+    val city: String? = null,
+    val trustScore: Long = 0,
+    val terminalId: String? = null,
+    val terminalKeyId: String? = null,
+    val terminalName: String? = null,
+)
+
+data class PaymentView(
+    val id: String = "",
+    val amount: Long = 0,
+    val memo: String? = null,
+    val channel: String? = null,
+    val offline: Boolean = false,
+    val status: String = "",
+    val createdAt: Long = 0,
+    val settledAt: Long? = null,
+    val settlementRef: String? = null,
+    val payerId: String? = null,
+    val payerName: String? = null,
+    val merchantId: String? = null,
+    val merchantName: String? = null,
+)
+
+data class AlertView(
+    val id: String = "",
+    val kind: String = "",
+    val title: String = "",
+    val body: String = "",
+    val paymentId: String? = null,
+    val severity: String = "info",
+    val read: Boolean = false,
+    val createdAt: Long = 0,
+)
+
+data class MerchantSummary(
+    val todayCount: Long = 0,
+    val todayPaise: Long = 0,
+    val pendingCount: Long = 0,
+    val pendingPaise: Long = 0,
+    val settledCount: Long = 0,
+    val settledPaise: Long = 0,
+    val offlineCount: Long = 0,
+    val terminals: List<Map<String, Any?>> = emptyList(),
+    val recent: List<PaymentView> = emptyList(),
+)
+
+data class PaymentCheck(
+    val paymentId: String,
+    val accepted: Boolean,
+    val reasons: List<String>,
+    val confidence: Double,
+)
+
+data class AcceptResult(
+    val accepted: Boolean,
+    val checks: List<PaymentCheck>,
+    val totalPaise: Long,
+    val receiptCount: Int,
+    val code: String,
+) {
+    val confidence: Double get() = if (checks.isEmpty()) 0.0 else checks.minOf { it.confidence }
+}
+
+data class PayResult(
+    val code: String,
+    val payments: List<Map<String, Any?>>,
+    val noteIds: List<String>,
+    val totalPaise: Long,
+)
+
+data class SyncResult(
+    val submitted: Int = 0,
+    val accepted: Int = 0,
+    val duplicates: Int = 0,
+    val flagged: Int = 0,
+    val settledPaise: Long = 0,
+    val refs: List<String> = emptyList(),
+    val errors: List<String> = emptyList(),
+)
+
+data class BankLinkAccountView(
+    val id: String = "",
+    val accountNumber: String = "",
+    val holderName: String = "",
+    val bankName: String = "",
+    val ifsc: String = "",
+    val balancePaise: Long = 0,
+    val status: String = "active",
+    val role: String = "customer",
+    val upiId: String? = null,
+    val linkedNadiUserId: String? = null,
+)
+
+data class BankLinkDetailView(
+    val id: String = "",
+    val accountId: String = "",
+    val accountNumber: String = "",
+    val holderName: String = "",
+    val bankName: String = "",
+    val ifsc: String = "",
+    val balancePaise: Long = 0,
+    val status: String = "active",
+    val createdAt: Long = 0,
+)
+
+data class BankLinkPendingView(
+    val id: String = "",
+    val accountId: String = "",
+    val accountNumber: String = "",
+    val status: String = "pending",
+    val createdAt: Long = 0,
+)
+
+data class BankLinkStateView(
+    val linked: Boolean = false,
+    val link: BankLinkDetailView? = null,
+    val bank: BankLinkAccountView? = null,
+    val samePhoneAccounts: List<BankLinkAccountView> = emptyList(),
+    val pendingRequest: BankLinkPendingView? = null,
+    val canRequest: Boolean = false,
+    val reason: String? = null,
+)
+
+data class NadiUiState(
+    val route: String = "splash",
+    val authed: Boolean = false,
+    val user: NadiUser? = null,
+    val wallet: WalletView? = null,
+    val bankLinkState: BankLinkStateView = BankLinkStateView(),
+    val transactions: List<PaymentView> = emptyList(),
+    val merchants: List<MerchantView> = emptyList(),
+    val alerts: List<AlertView> = emptyList(),
+    val summary: MerchantSummary? = null,
+    val pendingReceipts: List<Map<String, Any?>> = emptyList(),
+    val spentIds: Set<String> = emptySet(),
+    val lastIntent: String? = null,
+    val lastSync: SyncResult? = null,
+    val lastAccept: AcceptResult? = null,
+    val lastPay: PayResult? = null,
+    val termsVersion: String = "nadi-offline-terms-v1.2",
+    val demoOtp: String = "123456",
+    val demoPin: String = "1234",
+    val online: Boolean = true,
+    val busy: Boolean = false,
+    val error: String? = null,
+    val message: String? = null,
+    val requiresName: Boolean = false,
+    val pendingRole: String? = null,
+    val deepLink: String? = null,
+)

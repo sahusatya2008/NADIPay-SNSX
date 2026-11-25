@@ -308,8 +308,8 @@ shasum -a 256 dist/nadi-pay-android.apk dist/snsx-bank-android.apk
 
 | Artifact | SHA-256 |
 | --- | --- |
-| `dist/nadi-pay-android.apk` | `ee1e511d69976dc2968671eacad0f8377a81dde0678b5113f4b030f3c50c416d` |
-| `dist/snsx-bank-android.apk` | `eb671920ea9ce6ba91299524d4c9d4c4343c034b2d264d37dc3f1fa622aef544` |
+| `dist/nadi-pay-android.apk` | `0bb00d760c5a4e3ceb3529392c110916993d85e67f55a73dbb7fa6818931b05c` |
+| `dist/snsx-bank-android.apk` | `6e074bfabb2208afc7981d374e846a9a95ca8d19c5986dd2c1f85d63a9205779` |
 
 Both apps point at the configured backend base URL. Override it at build time in the Retrofit/OkHttp configuration when testing locally.
 
@@ -390,12 +390,30 @@ See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) for the full operational runbook 
 
 ## 13. Security posture and honest limits
 
+### Runtime and admin surface
+
+- Admin sign-in is throttled (10 failures / 15 minutes per source IP) and every failure is written to the audit trail.
+- No credential hints are returned by `/api/meta` or rendered in the admin login shell.
+- All responses send `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY` and a restrictive `Permissions-Policy`.
+- Admin assets are `no-store`; navigation refreshes are queued so a stale console cannot overwrite a newer one.
+- The live deployment uses its own strong admin password. The credential in this README is the **source/demo seed value only** and is intentionally left as-is in the repository.
+
+### Android clients
+
+- Both APKs are built with **R8 minification and resource shrinking enabled** in the distributed (non-debuggable) variant. Debugger attachment is disabled at the manifest level.
+- OkHttp **certificate pinning** pins the service chain by SPKI SHA-256. Multiple pins (leaf, issuing CA, root) allow certificate rotation while rejecting an unrelated CA or TLS-intercepting proxy.
+- A runtime integrity gate checks the APK's signing-certificate digest and common root/test-build markers. A repackaged or rooted install shows a blocking notice instead of the app.
+- Wire models are exempted from name obfuscation so Gson/Retrofit keep working; UI and protocol internals are renamed.
+
+### Protocol and honesty
+
 - Ed25519 signatures over canonical bytes; no signature covers mutable gossip metadata.
 - Issuer keys are generated into the runtime database in this sandbox; a real deployment must use an HSM with rotation and revocation.
 - Device keys are app-generated; a real deployment must use a secure element/TEE.
 - Notes carry pseudonymous key ids, never Aadhaar, card data, CVV or account numbers.
 - Accepted note ids are capped, short-lived and bounded by ₹500 per transaction / ₹2,000 per instrument in the `rbi-offline` profile.
 - The settlement adapter is a mock. There is **no** UPI/NPCI/RBI authorisation, no real funds and no regulatory approval.
+- **No system is uncopyable or unhackable.** Obfuscation, pinning and root checks raise the cost of tampering but cannot stop an attacker who controls the device. Distribution control (private repo, private Release, no licence, rights notice) and independent review remain essential.
 - Known production gaps: remote key revocation, signed issuer-key directory, rate-limited filter exchange, formal gossip-coverage analysis and independent penetration testing.
 
 See [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md) and [`docs/COMPLIANCE.md`](docs/COMPLIANCE.md).

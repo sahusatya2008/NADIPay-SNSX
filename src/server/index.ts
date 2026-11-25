@@ -70,6 +70,41 @@ const ROOT = process.cwd();
 let publicDir = join(ROOT, "public");
 let db: DB;
 
+// Hardening applied to every response. Kept local-only; runtime secrets and
+// credential hints are never advertised by the API or the admin shell.
+const SECURITY_HEADERS: Record<string, string> = {
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "no-referrer",
+  "x-frame-options": "DENY",
+  "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=()",
+};
+
+// In-memory throttle for admin sign-in failures. Resets on process restart.
+const ADMIN_LOGIN_WINDOW_MS = 15 * 60_000;
+const ADMIN_LOGIN_MAX_FAILURES = 10;
+const adminLoginFailures = new Map<string, { count: number; resetAt: number }>();
+
+function adminLoginKey(req: IncomingMessage): string {
+  const forwarded = String(req.headers["x-forwarded-for"] ?? "").split(",")[0]?.trim();
+  return forwarded || String(req.socket.remoteAddress ?? "unknown");
+}
+
+function adminLoginThrottled(key: string): boolean {
+  const entry = adminLoginFailures.get(key);
+  return !!entry && entry.resetAt > Date.now() && entry.count >= ADMIN_LOGIN_MAX_FAILURES;
+}
+
+function recordAdminLoginFailure(key: string): void {
+  const t = Date.now();
+  const entry = adminLoginFailures.get(key);
+  if (!entry || entry.resetAt <= t) adminLoginFailures.set(key, { count: 1, resetAt: t + ADMIN_LOGIN_WINDOW_MS });
+  else entry.count += 1;
+}
+
+function clearAdminLoginFailures(key: string): void {
+  adminLoginFailures.delete(key);
+}
+
 const MIME: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",
@@ -88,6 +123,7 @@ function json(res: ServerResponse, status: number, body: unknown) {
     "content-type": "application/json; charset=utf-8",
     "content-length": data.length,
     "cache-control": "no-store",
+    ...SECURITY_HEADERS,
   });
   res.end(data);
 }
@@ -164,9 +200,7 @@ function serveStatic(res: ServerResponse, urlPath: string): boolean {
     "content-type": MIME[extname(filePath)] ?? "application/octet-stream",
     "content-length": data.length,
     "cache-control": ADMIN_ASSETS.has(urlPath) ? "no-store" : hasExtension ? "public, max-age=3600" : "no-cache",
-    "x-content-type-options": "nosniff",
-    "referrer-policy": "no-referrer",
-    "x-frame-options": "DENY",
+    ...SECURITY_HEADERS,
   });
   res.end(data);
   return true;
@@ -198,7 +232,7 @@ const handler = async (req: IncomingMessage, res: ServerResponse) => {
         name: "Nadi Pay",
         tagline: "Payments that flow even when the network doesn't.",
         environment: "RBI_SANDBOX",
-        demo: { otp: DEMO.otp, pin: DEMO.pin, adminUser: "admin", adminPassword: "nadi-admin" },
+        demo: { otp: DEMO.otp, pin: DEMO.pin },
         issuer: { name: issuer.name, keyId: issuer.keyId, publicKey: issuer.keyPair.publicKey },
         limits: { perTxnPaise: 50_000, instrumentCapPaise: 200_000, upiLitePerTxnPaise: 100_000, upiLiteCapPaise: 500_000 },
         termsVersion: cfg?.value ?? "nadi-offline-terms-v1.2",
@@ -249,15 +283,20 @@ const handler = async (req: IncomingMessage, res: ServerResponse) => {
     }
 
     if (path === "/api/admin/login" && req.method === "POST") {
+      const ip = adminLoginKey(req);
+      if (adminLoginThrottled(ip)) return error(res, 429, "too many failed attempts; try again later");
       const body = await readJson(req);
       const username = String(body.username ?? "");
       const password = String(body.password ?? "");
       const admin = db.prepare("SELECT * FROM users WHERE username = ? AND role = 'admin'").get(username) as Record<string, unknown> | undefined;
       if (!admin || !admin.password_hash || !admin.password_salt || !verifyPassword(password, String(admin.password_hash), String(admin.password_salt))) {
+        recordAdminLoginFailure(ip);
+        audit(db, null, "ADMIN_LOGIN_FAILED", username || null, { ip }, ip);
         return error(res, 401, "invalid admin credentials");
       }
+      clearAdminLoginFailures(ip);
       const token = serializeSession(db, String(admin.id), "admin-console");
-      audit(db, String(admin.id), "ADMIN_LOGIN", String(admin.id), { username });
+      audit(db, String(admin.id), "ADMIN_LOGIN", String(admin.id), { username, ip }, ip);
       return json(res, 200, { token, user: publicUser(db, String(admin.id)) });
     }
 

@@ -26,6 +26,20 @@ android {
         compose = true
         buildConfig = true
     }
+
+    buildTypes {
+        getByName("debug") {
+            // Distributed artifact: obfuscate and shrink even the debug build.
+            // Non-debuggable also blocks debugger attachment on-device.
+            isDebuggable = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
+        }
+    }
 }
 
 kotlin {

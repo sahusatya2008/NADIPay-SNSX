@@ -6,8 +6,8 @@ The installable APKs are attached to the **private** GitHub Release for this rep
 
 | Asset | Local copy | SHA-256 |
 | --- | --- | --- |
-| Nadi Pay | `nadi-pay-android.apk` | `ee1e511d69976dc2968671eacad0f8377a81dde0678b5113f4b030f3c50c416d` |
-| SNSX Bank | `snsx-bank-android.apk` | `eb671920ea9ce6ba91299524d4c9d4c4343c034b2d264d37dc3f1fa622aef544` |
+| Nadi Pay | `nadi-pay-android.apk` | `0bb00d760c5a4e3ceb3529392c110916993d85e67f55a73dbb7fa6818931b05c` |
+| SNSX Bank | `snsx-bank-android.apk` | `6e074bfabb2208afc7981d374e846a9a95ca8d19c5986dd2c1f85d63a9205779` |
 
 Local copies are kept in this folder for direct installation. They are excluded from the Git tree because of their size; the authoritative download location is the private Release above.
 

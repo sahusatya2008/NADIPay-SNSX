@@ -14,8 +14,8 @@ Install the current release APKs on the demo devices:
 
 | Artifact | SHA-256 |
 | --- | --- |
-| `dist/nadi-pay-android.apk` | `ee1e511d69976dc2968671eacad0f8377a81dde0678b5113f4b030f3c50c416d` |
-| `dist/snsx-bank-android.apk` | `eb671920ea9ce6ba91299524d4c9d4c4343c034b2d264d37dc3f1fa622aef544` |
+| `dist/nadi-pay-android.apk` | `0bb00d760c5a4e3ceb3529392c110916993d85e67f55a73dbb7fa6818931b05c` |
+| `dist/snsx-bank-android.apk` | `6e074bfabb2208afc7981d374e846a9a95ca8d19c5986dd2c1f85d63a9205779` |
 
 Both apps use `https://payments.snsx.earth/` (or the local server URL during development). Demo OTP is `123456`, PIN is `1234`, admin is `admin` / `nadi-admin`.
 

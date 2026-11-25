@@ -2,7 +2,8 @@
 node_modules/
 
 # Runtime state and secrets — never commit
-data/
+# Root-only: Android source packages are also named "data" and must stay tracked.
+/data/
 *.db
 *.sqlite
 *.sqlite3
