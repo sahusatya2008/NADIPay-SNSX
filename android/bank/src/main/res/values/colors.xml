@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="snsx_bank_ink">#12172B</color>
+    <color name="snsx_bank_accent">#6C7BD9</color>
+    <color name="snsx_bank_gold">#F2B33D</color>
+    <color name="snsx_bank_cream">#F6F4EE</color>
+    <color name="snsx_bank_card">#FFFFFF</color>
+    <color name="snsx_bank_muted">#5C6478</color>
+    <color name="snsx_bank_line">#E4E0D2</color>
+</resources>

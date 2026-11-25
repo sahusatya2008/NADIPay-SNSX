@@ -1,0 +1,30 @@
+{
+  "name": "nadi-pay",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Proprietary sandbox implementation of the Nadi Pay offline payment rail, SNSX Bank client and restricted web admin control room.",
+  "license": "UNLICENSED",
+  "author": "Satya Narayan Sahu",
+  "homepage": "https://github.com/sahusatya2008/NADIPay-SNSX#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sahusatya2008/NADIPay-SNSX.git"
+  },
+  "scripts": {
+    "start": "node src/server/index.ts",
+    "serve": "node src/server/index.ts",
+    "dev": "node --watch src/server/index.ts",
+    "demo": "node src/demo/scenario.ts",
+    "test": "node --test test/*.test.ts",
+    "smoke": "node scripts/smoke.ts",
+    "parity": "node scripts/parity.ts"
+  },
+  "engines": {
+    "node": ">=23.0.0"
+  },
+  "dependencies": {
+    "qrcode-generator": "^2.0.4",
+    "tweetnacl": "^1.0.3"
+  }
+}

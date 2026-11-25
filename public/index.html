@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#050b12" />
+  <title>Nadi Pay — payments that flow even when the network doesn't</title>
+  <meta name="description" content="Nadi Pay is an offline-first payment rail for India. Bank-signed digital notes, spent with zero internet, defended by a local merchant mesh. RBI sandbox build." />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/assets/logo.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/css/landing.css" />
+</head>
+<body>
+  <div class="aurora" aria-hidden="true"><span class="a1"></span><span class="a2"></span><span class="a3"></span></div>
+  <div class="grain" aria-hidden="true"></div>
+
+  <header class="nav">
+    <a class="brand" href="/">
+      <span class="mark" aria-hidden="true">
+        <svg viewBox="0 0 40 40" fill="none"><path d="M8 30V10l24 20V10" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="32" cy="30" r="2.6" fill="currentColor"/></svg>
+      </span>
+      <span class="word">Nadi</span>
+      <span class="env">sandbox</span>
+    </a>
+    <nav class="nav-links">
+      <a href="#how">How it works</a>
+      <a href="#risk">Double-spend defence</a>
+      <a href="#compliance">Compliance</a>
+      <a href="/admin">Admin</a>
+    </nav>
+    <div class="nav-cta">
+      <span class="live-pill" id="live-pill"><span class="dot"></span><span id="live-label">checking rail…</span></span>
+      <a class="btn btn-primary" href="/app">Open the app <span class="arrow">→</span></a>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="spark"></span> RBI sandbox · offline-first payments</p>
+        <h1>The network can fail.<br/><em>Your payments don't have to.</em></h1>
+        <p class="lede">Nadi Pay turns your bank balance into bank-signed digital notes you can spend at any shop — no signal, no server, no waiting. A local merchant mesh catches double-spend attempts before settlement.</p>
+        <div class="hero-cta">
+          <a class="btn btn-primary btn-lg" href="/app">Try the live demo <span class="arrow">→</span></a>
+          <a class="btn btn-ghost btn-lg" href="/admin">Enter control room</a>
+        </div>
+        <div class="demo-creds">
+          <span>Demo customer <b>98765 00001</b></span>
+          <span>OTP <b>123456</b></span>
+          <span>PIN <b>1234</b></span>
+          <span>Admin <b>admin / nadi-admin</b></span>
+        </div>
+        <div class="hero-proof">
+          <div><b>0 bytes</b><span>needed to pay</span></div>
+          <div><b>2 sigs</b><span>verified on device</span></div>
+          <div><b>₹500</b><span>per offline txn</span></div>
+          <div><b>7 days</b><span>note validity</span></div>
+        </div>
+      </div>
+
+      <div class="hero-visual" aria-hidden="true">
+        <div class="mesh">
+          <span class="node n1"></span><span class="node n2"></span><span class="node n3"></span><span class="node n4"></span><span class="node n5"></span>
+          <svg class="mesh-lines" viewBox="0 0 400 400" fill="none">
+            <path d="M92 120 200 74l108 46M92 120l54 122M200 74l-54 168M200 74l78 150M146 242l132-18M308 120l-30 104M278 224l78 92M146 242l-18 96M308 120l78 92" stroke="url(#g)" stroke-width="1.2" stroke-dasharray="4 6"/>
+            <defs><linearGradient id="g" x1="0" y1="0" x2="400" y2="400"><stop stop-color="#2ee6c5" stop-opacity=".55"/><stop offset="1" stop-color="#f7b955" stop-opacity=".18"/></linearGradient></defs>
+          </svg>
+        </div>
+
+        <div class="phone">
+          <div class="phone-notch"></div>
+          <div class="phone-screen">
+            <div class="p-top"><span class="p-brand"><span class="p-mark"></span> Nadi</span><span class="p-off">Offline</span></div>
+            <div class="p-balance">
+              <p>Offline float</p>
+              <div class="p-amt"><span>₹</span>2,000</div>
+              <div class="p-notes"><span>10 signed notes</span><span>limit ₹2,000</span></div>
+            </div>
+            <div class="p-actions"><span class="p-btn">Load notes</span><span class="p-btn dark">Pay a shop</span></div>
+            <div class="p-label">Signed notes</div>
+            <div class="p-note-strip">
+              <span class="p-note">₹500<small>#00231</small></span>
+              <span class="p-note">₹200<small>#00232</small></span>
+              <span class="p-note">₹100<small>#00233</small></span>
+            </div>
+            <div class="p-accept">
+              <span class="p-check">✓</span>
+              <div><b>Payment accepted</b><small>2 signatures verified · offline</small></div>
+              <span class="p-amt-sm">₹300</span>
+            </div>
+            <div class="p-nav"><span class="on"></span><span></span><span></span><span></span></div>
+          </div>
+        </div>
+
+        <div class="float-card fc-a">
+          <span class="fc-icon">◈</span>
+          <div><b>Bank signature valid</b><small>Ed25519 · issuer 3d8bd46e…</small></div>
+        </div>
+        <div class="float-card fc-b">
+          <span class="fc-icon warn">!</span>
+          <div><b>Replay blocked</b><small>note seen in Sathi mesh</small></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="trust-strip">
+      <span>Built for the RBI offline payment framework</span>
+      <div class="trust-items">
+        <span>Ed25519 bank notes</span>
+        <span>UPI PIN / AFA at load</span>
+        <span>DPDP-aligned consent</span>
+        <span>No card network</span>
+        <span>Feature-phone ready design</span>
+      </div>
+    </section>
+
+    <section class="section" id="how">
+      <div class="section-head">
+        <p class="eyebrow">The flow</p>
+        <h2>Four steps. One of them needs the internet.</h2>
+        <p class="section-lede">Everything that matters happens on the device. The bank only signs value in, and the merchant only needs the network to turn receipts into money.</p>
+      </div>
+      <div class="steps">
+        <article class="step">
+          <span class="step-num">01</span>
+          <div class="step-icon teal">↓</div>
+          <h3>Load value online</h3>
+          <p>Your bank debits your account and mints fixed-value notes signed with its Ed25519 key. UPI PIN and explicit offline consent are required.</p>
+          <span class="step-tag">online · AFA</span>
+        </article>
+        <article class="step">
+          <span class="step-num">02</span>
+          <div class="step-icon saffron">→</div>
+          <h3>Pay with zero signal</h3>
+          <p>Pick a shop and an amount. Nadi signs each note transfer on your device and shows a QR / copyable code. No API call, no SMS, no network.</p>
+          <span class="step-tag">offline · signed on device</span>
+        </article>
+        <article class="step">
+          <span class="step-num">03</span>
+          <div class="step-icon violet">✓</div>
+          <h3>Accept on the spot</h3>
+          <p>The merchant verifies the bank certificate, the payer signature, limits, note expiry and its local spent-note registry — all before handing over goods.</p>
+          <span class="step-tag">offline · 2 signatures</span>
+        </article>
+        <article class="step">
+          <span class="step-num">04</span>
+          <div class="step-icon blue">⇄</div>
+          <h3>Settle once connected</h3>
+          <p>Signed receipts sync in a batch. The clearing engine re-verifies every signature and note id, then credits the merchant through the simulated UPI rail.</p>
+          <span class="step-tag">online · idempotent</span>
+        </article>
+      </div>
+    </section>
+
+    <section class="section split" id="risk">
+      <div class="split-copy">
+        <p class="eyebrow">The hard problem</p>
+        <h2>Offline money is easy.<br/>Offline <em>double-spend</em> is not.</h2>
+        <p class="section-lede">A bearer note can be copied. Nadi does not pretend otherwise. It makes the attack expensive, visible and bounded, then settles the truth online.</p>
+        <ul class="defence-list">
+          <li><b>Exact spent set</b><span>Every till remembers every note id it has accepted. A second presentation is a definitive reject.</span></li>
+          <li><b>Sathi mesh</b><span>Nearby tills exchange a compact Bloom filter of spent ids over local radio, so a note spent at one shop is suspect at the next.</span></li>
+          <li><b>Deterministic selection</b><span>Wallets spend the lowest serial first, which makes cherry-picking a note for replay harder and auditable.</span></li>
+          <li><b>Online reconciliation</b><span>At sync the server re-verifies both signatures and the note registry. The second claimant is flagged, trust drops, and the case is opened automatically.</span></li>
+          <li><b>Bounded blast radius</b><span>₹500 per transaction, ₹2,000 instrument cap, 7-day expiry. The worst case is small, known and recoverable.</span></li>
+        </ul>
+      </div>
+      <div class="risk-visual">
+        <div class="rv-head"><span class="rv-dot"></span> Risk decision · live</div>
+        <div class="rv-body">
+          <div class="rv-row"><span>Certificate signature</span><b class="ok">valid</b></div>
+          <div class="rv-row"><span>Payer signature</span><b class="ok">valid</b></div>
+          <div class="rv-row"><span>Note expiry</span><b class="ok">6d 22h left</b></div>
+          <div class="rv-row"><span>Per-txn limit</span><b class="ok">₹500 / ₹500</b></div>
+          <div class="rv-row"><span>Local spent set</span><b class="ok">clear</b></div>
+          <div class="rv-row"><span>Mesh filter</span><b class="warn">possible match</b></div>
+          <div class="rv-bar"><span style="width:8%"></span></div>
+          <div class="rv-decision">
+            <span class="rv-x">!</span>
+            <div><b>REJECT · suspected replay</b><small>Note appears in a nearby till's spent filter. Nothing changes hands.</small></div>
+          </div>
+        </div>
+        <div class="rv-foot">Confidence 8% · offline, 41 ms</div>
+      </div>
+    </section>
+
+    <section class="section" id="compliance">
+      <div class="section-head">
+        <p class="eyebrow">Regulatory posture</p>
+        <h2>Designed against the RBI offline framework, not around it.</h2>
+      </div>
+      <div class="compliance-grid">
+        <div class="comp-card">
+          <h3>What this build demonstrates</h3>
+          <ul class="tick-list">
+            <li>Offline transactions capped at ₹500, instrument cap ₹2,000</li>
+            <li>Online-only, AFA-protected replenishment</li>
+            <li>Explicit, versioned customer consent for offline use</li>
+            <li>Bank-signed bearer notes with short validity</li>
+            <li>Receipt-based settlement and a complete audit trail</li>
+            <li>Grievance and dispute workflow with RBI Ombudsman escalation</li>
+            <li>DPDP-aligned data minimisation and purpose limitation</li>
+          </ul>
+        </div>
+        <div class="comp-card muted-card">
+          <h3>What it is not</h3>
+          <ul class="cross-list">
+            <li>Not a licensed UPI application</li>
+            <li>Not connected to NPCI, a sponsor bank or real money</li>
+            <li>Not an RBI-authorised payment system</li>
+            <li>Not a substitute for PSP / PPI authorisation</li>
+          </ul>
+          <p class="fine">A production launch needs a sponsor bank, NPCI membership, RBI authorisation, audited security and a live grievance mechanism. This sandbox exists to show the engineering and the controls.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section demo-band">
+      <div class="demo-band-copy">
+        <p class="eyebrow">90-second showcase</p>
+        <h2>Pay a shop with your phone in airplane mode.</h2>
+        <p>Open the app, load ₹2,000 of signed notes, pay the demo till, then accept the same code in merchant mode. Run the replay drill and watch the mesh and the clearing engine refuse to move money twice.</p>
+        <div class="hero-cta">
+          <a class="btn btn-primary btn-lg" href="/app">Start the demo <span class="arrow">→</span></a>
+          <a class="btn btn-ghost btn-lg" href="/admin">Watch the control room</a>
+        </div>
+      </div>
+      <div class="demo-band-stats">
+        <div><b>17</b><span>core protocol tests</span></div>
+        <div><b>3</b><span>demo tills per merchant</span></div>
+        <div><b>14 days</b><span>seeded operations data</span></div>
+        <div><b>100%</b><span>local signature checks</span></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-brand">
+      <span class="mark small" aria-hidden="true"><svg viewBox="0 0 40 40" fill="none"><path d="M8 30V10l24 20V10" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="32" cy="30" r="2.6" fill="currentColor"/></svg></span>
+      <div><b>Nadi Pay</b><span>Sandbox build 1.0 · no real money moves</span></div>
+    </div>
+    <div class="footer-links">
+      <a href="/app">Customer &amp; merchant app</a>
+      <a href="/admin">Admin control room</a>
+      <a href="/health">Rail health</a>
+    </div>
+    <p class="footer-fine">Nadi Pay is an independent engineering demonstration. It is not affiliated with NPCI or the Reserve Bank of India. UPI is a product of NPCI. All merchant names, balances and transactions are simulated.</p>
+  </footer>
+
+  <script type="module" src="/js/landing.js"></script>
+</body>
+</html>

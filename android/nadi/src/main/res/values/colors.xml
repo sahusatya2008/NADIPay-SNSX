@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="nadi_ink">#0B1522</color>
+    <color name="nadi_teal">#2EE6C5</color>
+    <color name="nadi_deep">#0F766E</color>
+    <color name="nadi_saffron">#F7B955</color>
+    <color name="nadi_cream">#F7F5EF</color>
+    <color name="nadi_card">#FFFFFF</color>
+    <color name="nadi_muted">#5B6B7C</color>
+    <color name="nadi_line">#E6E2D6</color>
+</resources>

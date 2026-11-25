@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#050b12" />
+  <title>Nadi Pay — offline payments for Bharat</title>
+  <meta name="description" content="Nadi Pay is an offline-first payment rail for India. Pay any shop with bank-signed digital notes, even with zero internet." />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/assets/logo.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/css/app.css" />
+</head>
+<body>
+  <div class="ambient" aria-hidden="true">
+    <div class="ambient-orb orb-a"></div>
+    <div class="ambient-orb orb-b"></div>
+    <div class="ambient-grid"></div>
+  </div>
+
+  <div id="toast-root" class="toast-root" aria-live="polite"></div>
+  <div id="modal-root"></div>
+
+  <!-- ══════════════ AUTH ══════════════ -->
+  <main id="auth" class="auth hidden">
+    <div class="auth-brand">
+      <div class="brand-lockup">
+        <span class="logo-mark" aria-hidden="true">
+          <svg viewBox="0 0 40 40" fill="none"><path d="M8 30V10l24 20V10" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="32" cy="30" r="2.6" fill="currentColor"/></svg>
+        </span>
+        <span class="brand-word">Nadi</span>
+      </div>
+      <p class="auth-tagline">Payments that flow<br/>even when the network doesn't.</p>
+      <ul class="auth-points">
+        <li><span>◈</span> Bank-signed digital notes, spent with zero internet</li>
+        <li><span>◈</span> Nearby shopkeepers catch double-spend attempts</li>
+        <li><span>◈</span> One settlement when anyone gets back online</li>
+      </ul>
+      <div class="auth-badges">
+        <span class="badge">RBI sandbox</span>
+        <span class="badge">Ed25519</span>
+        <span class="badge">DPDP-aligned</span>
+      </div>
+    </div>
+
+    <div class="auth-card">
+      <div class="auth-step" id="auth-step-phone">
+        <p class="eyebrow">Welcome to Nadi</p>
+        <h1>Enter your mobile number</h1>
+        <p class="muted">We'll send a one-time code. This sandbox shows the code on screen.</p>
+        <label class="field">
+          <span>Mobile number</span>
+          <div class="phone-input">
+            <em>+91</em>
+            <input id="phone-input" inputmode="numeric" maxlength="10" placeholder="98765 00001" autocomplete="tel" />
+          </div>
+        </label>
+        <button class="btn btn-primary btn-block" id="send-otp">Send code <span class="arrow">→</span></button>
+        <div class="demo-row">
+          <button class="chip-btn" data-action="demo-login" data-role="customer">Demo customer</button>
+          <button class="chip-btn" data-action="demo-login" data-role="merchant">Demo merchant</button>
+        </div>
+      </div>
+
+      <div class="auth-step hidden" id="auth-step-otp">
+        <p class="eyebrow">Verify it's you</p>
+        <h1>Enter the 6-digit code</h1>
+        <p class="muted">Sent to <strong id="otp-phone"></strong>. Demo code: <span class="mono">123456</span></p>
+        <input id="otp-input" class="otp-input" inputmode="numeric" maxlength="6" placeholder="••••••" autocomplete="one-time-code" />
+        <button class="btn btn-primary btn-block" id="verify-otp">Verify &amp; continue <span class="arrow">→</span></button>
+        <button class="link-btn" id="back-phone">Change number</button>
+      </div>
+
+      <div class="auth-step hidden" id="auth-step-name">
+        <p class="eyebrow">Almost there</p>
+        <h1>What should we call you?</h1>
+        <label class="field"><span>Full name</span><input id="name-input" placeholder="Your name" autocomplete="name" /></label>
+        <button class="btn btn-primary btn-block" id="finish-signup">Create my Nadi account <span class="arrow">→</span></button>
+      </div>
+
+      <p class="auth-foot">By continuing you agree to the sandbox terms. No real money moves in this build.</p>
+    </div>
+  </main>
+
+  <!-- ══════════════ APP ══════════════ -->
+  <div id="app" class="app-shell hidden">
+    <header class="topbar">
+      <div class="brand-lockup small">
+        <span class="logo-mark" aria-hidden="true">
+          <svg viewBox="0 0 40 40" fill="none"><path d="M8 30V10l24 20V10" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="32" cy="30" r="2.6" fill="currentColor"/></svg>
+        </span>
+        <span class="brand-word">Nadi</span>
+      </div>
+      <div class="top-actions">
+        <button id="net-toggle" class="net-pill online" title="Toggle simulation of network availability">
+          <span class="dot"></span><span class="net-label">Online</span>
+        </button>
+        <button id="alerts-btn" class="icon-btn" aria-label="Alerts">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M18 8a6 6 0 10-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span class="badge-dot hidden" id="alerts-dot"></span>
+        </button>
+        <button id="avatar-btn" class="avatar-btn" aria-label="Profile"></button>
+      </div>
+    </header>
+
+    <section id="view" class="view"></section>
+
+    <nav class="bottom-nav" id="bottom-nav"></nav>
+  </div>
+
+  <script src="/vendor/nacl-fast.min.js"></script>
+  <script src="/vendor/qrcode.js"></script>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

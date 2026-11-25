@@ -1,0 +1,27 @@
+{
+  "name": "Nadi Pay — offline payments for Bharat",
+  "short_name": "Nadi",
+  "description": "Bank-signed digital notes you can spend with zero internet, defended by a local merchant mesh.",
+  "id": "/app",
+  "start_url": "/app",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#050b12",
+  "theme_color": "#050b12",
+  "categories": ["finance", "business", "utilities"],
+  "icons": [
+    {
+      "src": "/assets/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/logo-maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+services:
+  nadi-pay:
+    build: .
+    container_name: nadi-pay
+    ports:
+      - "127.0.0.1:8000:8787"
+    environment:
+      NODE_ENV: production
+      PORT: 8787
+      NADI_HOST: 0.0.0.0
+      NADI_DB: /data/nadi.db
+    volumes:
+      - ./data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8787/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s

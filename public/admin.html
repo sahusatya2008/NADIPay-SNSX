@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#050b12" />
+  <title>Nadi Control Room — operations, risk &amp; settlement</title>
+  <meta name="description" content="Nadi Pay admin control room: users, transactions, digital notes, note tracking, risk flags, disputes, settlements, SNSX bank links and audit trail." />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/assets/logo.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/css/admin.css?v=20261125e" />
+</head>
+<body>
+  <div class="admin-ambient" aria-hidden="true"><span></span><span></span></div>
+  <div id="admin-toast" class="admin-toast" aria-live="polite"></div>
+  <div id="drawer-root"></div>
+
+  <!-- ══════════════ LOGIN ══════════════ -->
+  <main id="admin-login" class="login-shell hidden">
+    <div class="login-brand">
+      <div class="login-lockup">
+        <span class="mark" aria-hidden="true">
+          <svg viewBox="0 0 40 40" fill="none"><path d="M8 30V10l24 20V10" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="32" cy="30" r="2.6" fill="currentColor"/></svg>
+        </span>
+        <span class="word">Nadi</span>
+        <span class="env">control room</span>
+      </div>
+      <p class="login-tagline">Every rupee.<br/>Every signature.<br/><em>Every flag.</em></p>
+      <p class="login-sub">A single operational surface for the offline rail: live GMV, the note float, user tracks, double-spend investigations, disputes, settlement batches and a tamper-evident audit trail.</p>
+      <div class="login-points">
+        <span>Real-time oversight</span>
+        <span>Risk &amp; dispute workflow</span>
+        <span>CSV evidence exports</span>
+      </div>
+    </div>
+    <form class="login-card" id="login-form">
+      <p class="eyebrow">Restricted access</p>
+      <h1>Sign in to operations</h1>
+      <p class="muted">Demo credentials are shown below. This console is part of the RBI sandbox build.</p>
+      <label class="field"><span>Username</span><input id="admin-user" autocomplete="username" value="admin" placeholder="admin" /></label>
+      <label class="field"><span>Password</span><input id="admin-pass" type="password" autocomplete="current-password" value="nadi-admin" placeholder="••••••••" /></label>
+      <button class="btn btn-primary btn-block" type="submit">Enter control room <span class="arrow">→</span></button>
+      <div class="login-demo"><span>Demo</span><code>admin</code> / <code>nadi-admin</code></div>
+      <p class="login-fine">All data is simulated. No real money, customer identity or bank connection is used.</p>
+    </form>
+  </main>
+
+  <!-- ══════════════ CONSOLE ══════════════ -->
+  <div id="admin-shell" class="admin-shell hidden">
+    <aside class="rail">
+      <div class="rail-brand">
+        <span class="mark" aria-hidden="true"><svg viewBox="0 0 40 40" fill="none"><path d="M8 30V10l24 20V10" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="32" cy="30" r="2.6" fill="currentColor"/></svg></span>
+        <div><b>Nadi</b><span>Control room</span></div>
+      </div>
+      <div class="rail-env"><span class="dot"></span> RBI sandbox · v1.0</div>
+      <nav class="rail-nav" id="rail-nav">
+        <button class="rail-item active" data-page="overview"><span class="ri-icon">◫</span><span>Overview</span></button>
+        <button class="rail-item" data-page="users"><span class="ri-icon">◉</span><span>Users</span><span class="ri-count" id="count-users"></span></button>
+        <button class="rail-item" data-page="transactions"><span class="ri-icon">⇄</span><span>Transactions</span></button>
+        <button class="rail-item" data-page="notes"><span class="ri-icon">▤</span><span>Notes &amp; tracking</span><span class="ri-count" id="count-notes"></span></button>
+        <button class="rail-item" data-page="flags"><span class="ri-icon">⚑</span><span>Risk flags</span><span class="ri-badge" id="count-flags"></span></button>
+        <button class="rail-item" data-page="alerts"><span class="ri-icon">◔</span><span>Alerts</span><span class="ri-badge" id="count-alerts"></span></button>
+        <button class="rail-item" data-page="disputes"><span class="ri-icon">◈</span><span>Disputes</span><span class="ri-badge" id="count-disputes"></span></button>
+        <button class="rail-item" data-page="settlements"><span class="ri-icon">◎</span><span>Settlements</span></button>
+        <button class="rail-item" data-page="terminals"><span class="ri-icon">▣</span><span>Terminals</span></button>
+        <button class="rail-item" data-page="bank-accounts"><span class="ri-icon">▥</span><span>Bank accounts</span></button>
+        <button class="rail-item" data-page="bank-links"><span class="ri-icon">⤳</span><span>Bank links</span></button>
+        <button class="rail-item" data-page="bank-link-requests"><span class="ri-icon">⇄</span><span>Link requests</span><span class="ri-badge" id="count-link-requests"></span></button>
+        <button class="rail-item" data-page="bank-requests"><span class="ri-icon">⊕</span><span>Money requests</span><span class="ri-badge" id="count-money-requests"></span></button>
+        <button class="rail-item" data-page="audit"><span class="ri-icon">⌘</span><span>Audit trail</span></button>
+        <button class="rail-item" data-page="config"><span class="ri-icon">⚙</span><span>Configuration</span></button>
+      </nav>
+      <div class="rail-foot">
+        <div class="rail-user"><span class="rail-avatar" id="rail-avatar">NO</span><div><b id="rail-name">Operations</b><span>Administrator</span></div></div>
+        <div class="rail-actions">
+          <span class="rail-link muted">Android apps · Nadi Pay + SNSX Bank</span>
+          <button class="rail-link" id="logout-btn">Sign out</button>
+        </div>
+      </div>
+    </aside>
+
+    <div class="workspace">
+      <header class="topbar">
+        <div class="tb-title">
+          <p class="eyebrow" id="page-eyebrow">Operations</p>
+          <h1 id="page-title">Control room</h1>
+        </div>
+        <div class="tb-actions">
+          <span class="clock" id="clock"></span>
+          <span class="sync-pill" id="sync-pill"><span class="dot"></span><span id="sync-label">live</span></span>
+          <button class="tb-btn" id="refresh-btn" title="Refresh data">↻ Refresh</button>
+          <div class="export-menu">
+            <button class="tb-btn" id="export-btn">↓ Export</button>
+            <div class="export-pop" id="export-pop">
+              <button data-export="transactions">Transactions CSV</button>
+              <button data-export="users">Users CSV</button>
+              <button data-export="notes">Notes &amp; tracking CSV</button>
+              <button data-export="flags">Risk flags CSV</button>
+              <button data-export="alerts">Alerts CSV</button>
+              <button data-export="disputes">Disputes CSV</button>
+              <button data-export="settlements">Settlements CSV</button>
+              <button data-export="bankaccounts">Bank accounts CSV</button>
+              <button data-export="banklinks">Bank links CSV</button>
+              <button data-export="banklinkrequests">Bank link requests CSV</button>
+              <button data-export="moneyrequests">Money add requests CSV</button>
+              <button data-export="audit">Audit trail CSV</button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <section id="admin-view" class="admin-view"></section>
+    </div>
+  </div>
+
+  <script type="module" src="/js/admin.js?v=20261125e"></script>
+</body>
+</html>
