@@ -2,7 +2,7 @@
 
 > **Copyright © 2026 Satya Narayan Sahu. All rights reserved.**
 >
-> **PRIVATE REPOSITORY — NO LICENSE GRANTED.** This Work is proprietary and restricted. No person or entity may use, copy, modify, distribute, reverse engineer or commercialise any part of it without prior express written permission from Satya Narayan Sahu. See [`COPYRIGHT.md`](COPYRIGHT.md).
+> **PRIVATE REPOSITORY — NO LICENSE GRANTED.** This Work is proprietary and restricted. No person or entity may use, copy, modify, distribute, reverse engineer or commercialise any part of it without prior express written permission from Satya Narayan Sahu. See [`RIGHTS.md`](RIGHTS.md).
 
 ---
 
@@ -410,4 +410,4 @@ This is a **private, restricted, unlicensed** repository. No licence is granted 
 
 Third-party dependencies retain their own licences; those licences do not grant any rights over the original Work.
 
-**Full notice: [`COPYRIGHT.md`](COPYRIGHT.md). No permission is granted by default. Use is strictly restricted.**
+**Full notice: [`RIGHTS.md`](RIGHTS.md). No permission is granted by default. Use is strictly restricted.**
