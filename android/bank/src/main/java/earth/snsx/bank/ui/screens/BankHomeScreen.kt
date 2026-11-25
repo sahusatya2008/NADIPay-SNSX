@@ -1,9 +1,11 @@
 package earth.snsx.bank.ui.screens
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -16,11 +18,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import earth.snsx.bank.data.BankAccount
 import earth.snsx.bank.ui.BankViewModel
 import earth.snsx.bank.ui.components.BankScaffold
+import earth.snsx.bank.ui.components.BankHeroCard
+import earth.snsx.bank.ui.components.BankSectionHeading
+import earth.snsx.bank.ui.components.BankStatTile
 import earth.snsx.bank.ui.components.DemoBanner
 import earth.snsx.bank.ui.components.EmptyState
 import earth.snsx.bank.ui.components.ErrorBanner
@@ -68,13 +74,35 @@ fun BankHomeScreen(viewModel: BankViewModel, navController: NavHostController) {
             ErrorBanner(state.error) { viewModel.clearError() }
             InfoBanner(state.info) { viewModel.clearInfo() }
 
-            SectionCard {
-                Text(text = "Total virtual balance", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(text = formatRupees(totalPaise), style = MaterialTheme.typography.displayLarge, color = MaterialTheme.colorScheme.primary)
+            BankHeroCard(
+                title = formatRupees(totalPaise),
+                subtitle = "Your total virtual balance across all demo accounts.",
+                badge = "SNSX BANK · VIRTUAL LEDGER",
+            ) {
                 Text(
-                    text = "${state.accounts.size} demo account${if (state.accounts.size == 1) "" else "s"} · virtual ledger only",
+                    text = user?.let { "${it.name} · ${displayRole(it.role)}" } ?: "Your demo bank",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = Color.White.copy(alpha = 0.78f),
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                BankStatTile(
+                    label = "Accounts",
+                    value = state.accounts.size.toString(),
+                    caption = "Demo accounts on this phone",
+                    accent = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.weight(1f),
+                )
+                BankStatTile(
+                    label = "Amanat approvals",
+                    value = pendingAmanat.toString(),
+                    caption = if (pendingAmanat > 0) "Waiting in this app" else "Nothing pending",
+                    accent = MaterialTheme.colorScheme.tertiary,
+                    modifier = Modifier.weight(1f),
                 )
             }
 
@@ -120,7 +148,7 @@ fun BankHomeScreen(viewModel: BankViewModel, navController: NavHostController) {
             )
 
             Spacer(Modifier.height(16.dp))
-            Text(text = "Your accounts", style = MaterialTheme.typography.titleLarge)
+            BankSectionHeading(text = "Your accounts")
 
             when {
                 state.accounts.isEmpty() && state.loading -> LoadingRow()

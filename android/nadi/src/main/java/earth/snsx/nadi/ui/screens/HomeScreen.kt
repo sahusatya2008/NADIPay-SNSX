@@ -8,19 +8,22 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import earth.snsx.nadi.data.NadiUiState
 import earth.snsx.nadi.ui.NadiViewModel
+import earth.snsx.nadi.ui.components.NadiGlassCard
+import earth.snsx.nadi.ui.components.NadiHeroCard
+import earth.snsx.nadi.ui.components.NadiPremiumButton
 import earth.snsx.nadi.ui.components.NadiScaffold
+import earth.snsx.nadi.ui.components.NadiSectionHeading
+import earth.snsx.nadi.ui.components.NadiStatTile
 
 private fun rupees(paise: Long): String = "₹${"%,d".format(paise / 100)}"
 
@@ -31,98 +34,87 @@ fun HomeScreen(viewModel: NadiViewModel, navController: NavHostController, state
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            NadiHeroCard(
+                title = "${state.user?.name ?: "Nadi user"} · ${state.user?.role ?: "customer"}",
+                subtitle = if (state.online) {
+                    "Bank rail live · signed notes ready"
+                } else {
+                    "Offline mode · signed notes still work"
+                },
+                badge = if (state.online) "LIVE IDENTITY" else "OFFLINE READY",
             ) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = "${state.user?.name ?: "Nadi user"} · ${state.user?.role ?: "customer"}",
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Text(
-                        text = if (state.online) "● Online · bank rail live" else "● Offline · signed notes work",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (state.online) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary,
-                    )
-                    Text(
-                        text = "Device key ${state.user?.deviceKeyId ?: "pending"}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                Text(
+                    text = "Device key ${state.user?.deviceKeyId ?: "pending"}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.72f),
+                )
             }
 
-            Card(
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(text = "Offline float", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(text = rupees(state.wallet?.floatPaise ?: 0), style = MaterialTheme.typography.displaySmall)
-                    Text(text = "${state.wallet?.notes?.size ?: 0} signed notes · cap ${rupees(state.wallet?.capPaise ?: 200_000)}")
-                    Text(text = "Bank balance ${rupees(state.wallet?.bankBalancePaise ?: state.user?.bankBalance ?: 0)}")
-                    Text(
-                        text = "Pending ${state.wallet?.pendingCount ?: 0} · ${state.pendingReceipts.size} receipt(s) queued locally",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                NadiStatTile(
+                    label = "Offline float",
+                    value = rupees(state.wallet?.floatPaise ?: 0),
+                    caption = "${state.wallet?.notes?.size ?: 0} signed notes · cap ${rupees(state.wallet?.capPaise ?: 200_000)}",
+                    accent = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.weight(1f),
+                )
+                NadiStatTile(
+                    label = "Bank balance",
+                    value = rupees(state.wallet?.bankBalancePaise ?: state.user?.bankBalance ?: 0),
+                    caption = "Pending ${state.wallet?.pendingCount ?: 0} · ${state.pendingReceipts.size} receipt(s) queued",
+                    accent = MaterialTheme.colorScheme.tertiary,
+                    modifier = Modifier.weight(1f),
+                )
             }
 
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = if (state.bankLinkState.linked) {
-                        MaterialTheme.colorScheme.primaryContainer
+            NadiSectionHeading(text = "SNSX Bank link")
+            NadiGlassCard {
+                Text(
+                    text = if (state.bankLinkState.linked) "SNSX Bank linked" else "SNSX Bank unlinked",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (state.bankLinkState.linked) {
+                        MaterialTheme.colorScheme.primary
                     } else {
-                        MaterialTheme.colorScheme.errorContainer
+                        MaterialTheme.colorScheme.error
                     },
-                ),
-            ) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = if (state.bankLinkState.linked) "SNSX Bank linked" else "SNSX Bank unlinked",
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    val bank = state.bankLinkState.bank
-                    val account = state.bankLinkState.samePhoneAccounts.firstOrNull()
-                    Text(
-                        text = when {
-                            bank != null -> "${bank.bankName} · ${bank.accountNumber} · ${bank.ifsc}"
-                            account != null && !state.bankLinkState.linked -> "${account.accountNumber} found on this number, not linked"
-                            else -> state.bankLinkState.reason ?: "No same-mobile bank account found"
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Text(
-                        text = if (state.bankLinkState.linked) {
-                            "You can load signed notes from this account."
-                        } else {
-                            "Add money is blocked until the bank link is approved."
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    OutlinedButton(onClick = { navController.navigate("link") }, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (state.bankLinkState.linked) "View bank link" else "Link SNSX Bank / send request")
-                    }
-                }
+                )
+                val bank = state.bankLinkState.bank
+                val account = state.bankLinkState.samePhoneAccounts.firstOrNull()
+                Text(
+                    text = when {
+                        bank != null -> "${bank.bankName} · ${bank.accountNumber} · ${bank.ifsc}"
+                        account != null && !state.bankLinkState.linked -> "${account.accountNumber} found on this number, not linked"
+                        else -> state.bankLinkState.reason ?: "No same-mobile bank account found"
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Text(
+                    text = if (state.bankLinkState.linked) {
+                        "You can load signed notes from this account."
+                    } else {
+                        "Add money is blocked until the bank link is approved."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                NadiPremiumButton(
+                    text = if (state.bankLinkState.linked) "View bank link" else "Link SNSX Bank / send request",
+                    onClick = { navController.navigate("link") },
+                )
             }
 
             state.summary?.let { summary ->
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                ) {
-                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(text = "Merchant till", style = MaterialTheme.typography.titleMedium)
-                        Text(text = "Today ${rupees(summary.todayPaise)} (${summary.todayCount}) · settled ${rupees(summary.settledPaise)}")
-                        Text(text = "Pending ${rupees(summary.pendingPaise)} · offline ${summary.offlineCount} · terminals ${summary.terminals.size}")
-                    }
+                NadiSectionHeading(text = "Merchant till")
+                NadiGlassCard {
+                    Text(text = "Today ${rupees(summary.todayPaise)} (${summary.todayCount}) · settled ${rupees(summary.settledPaise)}")
+                    Text(text = "Pending ${rupees(summary.pendingPaise)} · offline ${summary.offlineCount} · terminals ${summary.terminals.size}")
                 }
             }
 
+            NadiSectionHeading(text = "Quick actions")
             val destinations = listOf(
                 "Pay a shop" to "pay",
                 "Load signed notes" to "load",
@@ -137,12 +129,15 @@ fun HomeScreen(viewModel: NadiViewModel, navController: NavHostController, state
             destinations.chunked(2).forEach { pair ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     pair.forEach { (label, route) ->
-                        Button(onClick = { navController.navigate(route) }, modifier = Modifier.weight(1f)) {
-                            Text(label)
-                        }
+                        NadiPremiumButton(
+                            text = label,
+                            onClick = { navController.navigate(route) },
+                            modifier = Modifier.weight(1f),
+                        )
                     }
                 }
             }
+
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
                     onClick = { viewModel.refresh() },
@@ -156,7 +151,7 @@ fun HomeScreen(viewModel: NadiViewModel, navController: NavHostController, state
                 ) { Text("Settle receipts") }
             }
 
-            Text(text = "Role switch", style = MaterialTheme.typography.labelLarge)
+            NadiSectionHeading(text = "Role switch")
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("customer", "merchant", "both").forEach { role ->
                     OutlinedButton(

@@ -8,21 +8,23 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import earth.snsx.nadi.data.AmanatRequestView
 import earth.snsx.nadi.data.NadiUiState
 import earth.snsx.nadi.ui.NadiViewModel
+import earth.snsx.nadi.ui.components.NadiGlassCard
+import earth.snsx.nadi.ui.components.NadiHeroCard
+import earth.snsx.nadi.ui.components.NadiPremiumButton
 import earth.snsx.nadi.ui.components.NadiScaffold
+import earth.snsx.nadi.ui.components.NadiSectionHeading
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -50,88 +52,94 @@ fun AmanatScreen(viewModel: NadiViewModel, navController: NavHostController, sta
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            NadiHeroCard(
+                title = "App-only approvals",
+                subtitle = "Nadi Admin is the registry. Only this signed-in app can decide an Amanat connection.",
+                badge = "IDENTITY LINK · NO MONEY MOVES",
             ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(text = "Nadi Admin is the registry", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    text = "Signed-in phone ${state.user?.phone?.takeIf { it.isNotBlank() } ?: "—"}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.78f),
+                )
+            }
+
+            NadiGlassCard {
+                Text(text = "Matching rule", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    text = "Amanat can request only this Nadi Pay VPA after the final ten registered phone digits match. " +
+                        "There is no web approval surface. This is identity linking only — no money moves.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            NadiSectionHeading(
+                text = "Pending approvals (${pending.size})",
+                trailing = {
                     Text(
-                        text = "Amanat can request only this Nadi Pay VPA after the final ten registered phone digits match. " +
-                            "Only this app can approve or reject. There is no web approval surface. " +
-                            "This is identity linking only — no money moves.",
+                        text = if (pending.isEmpty()) "ALL CAUGHT UP" else "ACTION NEEDED",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (pending.isEmpty()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary,
+                    )
+                },
+            )
+            NadiGlassCard {
+                if (pending.isEmpty()) {
+                    Text(
+                        text = "No pending Amanat connection requests for Nadi Pay.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Text(
-                        text = "Signed-in phone ${state.user?.phone?.takeIf { it.isNotBlank() } ?: "—"}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(text = "Pending approvals (${pending.size})", style = MaterialTheme.typography.titleMedium)
-                    if (pending.isEmpty()) {
-                        Text(
-                            text = "No pending Amanat connection requests for Nadi Pay.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                } else {
+                    pending.forEach { request ->
+                        AmanatRequestCard(
+                            request = request,
+                            busy = state.busy,
+                            onApprove = { viewModel.decideAmanatRequest(request.id, accept = true) },
+                            onReject = {
+                                viewModel.decideAmanatRequest(
+                                    request.id,
+                                    accept = false,
+                                    reason = "Declined in Nadi Pay",
+                                )
+                            },
                         )
-                    } else {
-                        pending.forEach { request ->
-                            AmanatRequestCard(
-                                request = request,
-                                busy = state.busy,
-                                onApprove = { viewModel.decideAmanatRequest(request.id, accept = true) },
-                                onReject = {
-                                    viewModel.decideAmanatRequest(
-                                        request.id,
-                                        accept = false,
-                                        reason = "Declined in Nadi Pay",
-                                    )
-                                },
-                            )
-                        }
                     }
                 }
             }
 
             if (decided.isNotEmpty()) {
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(text = "Recent decisions", style = MaterialTheme.typography.titleMedium)
-                        decided.take(10).forEach { request ->
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                NadiSectionHeading(text = "Recent decisions")
+                NadiGlassCard {
+                    decided.take(10).forEach { request ->
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "${request.accountRefMasked} · ${request.status.replaceFirstChar { it.uppercase() }}",
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            Text(
+                                text = "${request.amanatName} · ${amanatTime(request.decidedAt ?: request.createdAt)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            request.reason?.takeIf { it.isNotBlank() }?.let {
                                 Text(
-                                    text = "${request.accountRefMasked} · ${request.status.replaceFirstChar { it.uppercase() }}",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                                Text(
-                                    text = "${request.amanatName} · ${amanatTime(request.decidedAt ?: request.createdAt)}",
+                                    text = it,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
-                                request.reason?.takeIf { it.isNotBlank() }?.let {
-                                    Text(
-                                        text = it,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                                request.link?.let { link ->
-                                    Text(
-                                        text = "Link ${link.status.replaceFirstChar { it.uppercase() }}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = if (link.status.equals("active", ignoreCase = true)) {
-                                            MaterialTheme.colorScheme.primary
-                                        } else {
-                                            MaterialTheme.colorScheme.error
-                                        },
-                                    )
-                                }
+                            }
+                            request.link?.let { link ->
+                                Text(
+                                    text = "Link ${link.status.replaceFirstChar { it.uppercase() }}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (link.status.equals("active", ignoreCase = true)) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.error
+                                    },
+                                )
                             }
                         }
                     }
@@ -164,37 +172,40 @@ private fun AmanatRequestCard(
     onApprove: () -> Unit,
     onReject: () -> Unit,
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(text = "Pending approval", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.tertiary)
-            Text(text = "Amanat user ${request.amanatName}", style = MaterialTheme.typography.bodyMedium)
-            Text(text = "Reference ${request.requestRef}", style = MaterialTheme.typography.bodySmall)
-            Text(text = "Amanat phone ${request.amanatPhoneMasked}", style = MaterialTheme.typography.bodySmall)
-            Text(text = "Nadi VPA ${request.accountRefMasked}", style = MaterialTheme.typography.bodyMedium)
-            Text(text = "Holder ${request.holderName}", style = MaterialTheme.typography.bodySmall)
-            request.note?.takeIf { it.isNotBlank() }?.let {
-                Text(text = "Note $it", style = MaterialTheme.typography.bodySmall)
-            }
-            Text(
-                text = "Requested ${amanatTime(request.createdAt)}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+        Text(
+            text = "PENDING APPROVAL",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.tertiary,
+        )
+        Text(text = "Amanat user ${request.amanatName}", style = MaterialTheme.typography.bodyMedium)
+        Text(text = "Reference ${request.requestRef}", style = MaterialTheme.typography.bodySmall)
+        Text(text = "Amanat phone ${request.amanatPhoneMasked}", style = MaterialTheme.typography.bodySmall)
+        Text(text = "Nadi VPA ${request.accountRefMasked}", style = MaterialTheme.typography.bodyMedium)
+        Text(text = "Holder ${request.holderName}", style = MaterialTheme.typography.bodySmall)
+        request.note?.takeIf { it.isNotBlank() }?.let {
+            Text(text = "Note $it", style = MaterialTheme.typography.bodySmall)
+        }
+        Text(
+            text = "Requested ${amanatTime(request.createdAt)}",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            NadiPremiumButton(
+                text = "Approve",
+                onClick = onApprove,
+                enabled = !busy,
+                modifier = Modifier.weight(1f),
             )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
-                    onClick = onApprove,
-                    modifier = Modifier.weight(1f),
-                    enabled = !busy,
-                ) { Text("Approve") }
-                OutlinedButton(
-                    onClick = onReject,
-                    modifier = Modifier.weight(1f),
-                    enabled = !busy,
-                ) { Text("Reject") }
-            }
+            OutlinedButton(
+                onClick = onReject,
+                modifier = Modifier.weight(1f),
+                enabled = !busy,
+            ) { Text("Reject") }
         }
     }
 }

@@ -1,5 +1,6 @@
 package earth.snsx.bank.ui.screens
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,17 +18,22 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import earth.snsx.bank.data.AmanatRequest
 import earth.snsx.bank.ui.BankViewModel
+import earth.snsx.bank.ui.components.BankHeroCard
 import earth.snsx.bank.ui.components.BankScaffold
+import earth.snsx.bank.ui.components.BankSectionHeading
 import earth.snsx.bank.ui.components.DemoBanner
 import earth.snsx.bank.ui.components.ErrorBanner
 import earth.snsx.bank.ui.components.InfoBanner
 import earth.snsx.bank.ui.components.InfoRow
 import earth.snsx.bank.ui.components.LoadingRow
+import earth.snsx.bank.ui.components.PrimaryButton
 import earth.snsx.bank.ui.components.SectionCard
+import earth.snsx.bank.ui.components.SecondaryButton
 import earth.snsx.bank.ui.components.StatusChip
 import earth.snsx.bank.ui.components.formatTimestamp
 import earth.snsx.bank.ui.theme.BankNegative
@@ -68,24 +74,34 @@ fun BankAmanatRequestsScreen(
             ErrorBanner(state.error) { viewModel.clearError() }
             InfoBanner(state.info) { viewModel.clearInfo() }
 
+            BankHeroCard(
+                title = "App-only approvals",
+                subtitle = "Nadi Admin is the registry. Only this signed-in app can decide an Amanat connection.",
+                badge = "IDENTITY LINK · NO MONEY MOVES",
+            ) {
+                Text(
+                    text = "Signed-in phone ${state.user?.phone?.takeIf { it.isNotBlank() } ?: "—"}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.78f),
+                )
+            }
+
+            BankSectionHeading(text = "Trust boundary")
             SectionCard {
-                Text(text = "Nadi Admin is the registry", style = MaterialTheme.typography.titleMedium)
                 Text(
                     text = "Amanat sees only SNSX Bank accounts registered in Nadi Admin for the same phone. " +
                         "Only this app can approve or reject the request. No web approval surface exists. " +
                         "This is identity linking only — no real money moves.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 6.dp),
                 )
                 Spacer(Modifier.height(6.dp))
                 InfoRow("Signed-in phone", state.user?.phone?.takeIf { it.isNotBlank() } ?: "—")
                 InfoRow("Pending requests", pending.size.toString())
             }
 
+            BankSectionHeading(text = "Requests from Amanat Pay")
             SectionCard {
-                Text(text = "Requests from Amanat Pay", style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(8.dp))
                 if (pending.isEmpty()) {
                     Text(
                         text = "No pending Amanat connection requests for SNSX Bank.",
@@ -174,17 +190,22 @@ private fun AmanatRequestCard(
         }
         InfoRow("Requested", formatTimestamp(request.createdAt.toString()))
         Spacer(Modifier.height(6.dp))
-        Row(modifier = Modifier.fillMaxWidth()) {
-            TextButton(
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            PrimaryButton(
+                text = "Approve",
                 onClick = onApprove,
-                modifier = Modifier.weight(1f),
                 enabled = !stateLoading,
-            ) { Text("Approve") }
-            TextButton(
+                modifier = Modifier.weight(1f),
+            )
+            SecondaryButton(
+                text = "Reject",
                 onClick = onReject,
-                modifier = Modifier.weight(1f),
                 enabled = !stateLoading,
-            ) { Text("Reject") }
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }
