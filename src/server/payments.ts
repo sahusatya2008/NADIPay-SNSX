@@ -599,17 +599,24 @@ export function settleNotePayment(db: DB, input: NotePaymentInput): NotePaymentR
 
     const selected: { code: string; codeRow: Row; note: Row }[] = [];
     for (const code of codes) {
-      let codeRow = db.prepare("SELECT * FROM note_codes WHERE code = ?").get(code) as Row | undefined;
+      // Short codes are uppercase ND..., while signed certificate IDs are
+      // lowercase SHA-256 hex. Look both forms up case-insensitively so a
+      // typed note ID resolves to the same signed note.
+      let codeRow = db.prepare("SELECT * FROM note_codes WHERE code = ? COLLATE NOCASE").get(code) as Row | undefined;
       if (!codeRow) {
-        // Android wallets hold signed note ids. Bind a code to that note on
-        // first use so both partners and app users follow the same checks.
-        const note = db.prepare("SELECT * FROM notes WHERE id = ? AND user_id = ?").get(code, input.userId) as Row | undefined;
+        // Android wallets hold signed note ids. They may already have a short
+        // code registered at mint time; reuse it instead of creating a second
+        // row for the same signed note.
+        const note = db.prepare("SELECT * FROM notes WHERE id = ? COLLATE NOCASE AND user_id = ?").get(code, input.userId) as Row | undefined;
         if (!note) throw new PaymentError(`unknown note code: ${maskCode(code)}`);
-        db.prepare(
-          `INSERT INTO note_codes (code, note_id, user_id, value, status, issued_at, expires_at, created_at)
-           VALUES (?, ?, ?, ?, 'active', ?, ?, ?)`,
-        ).run(code, String(note.id), input.userId, Number(note.value), Number(note.issued_at), Number(note.expires_at), t);
-        codeRow = db.prepare("SELECT * FROM note_codes WHERE code = ?").get(code) as Row;
+        codeRow = db.prepare("SELECT * FROM note_codes WHERE note_id = ? AND user_id = ?").get(String(note.id), input.userId) as Row | undefined;
+        if (!codeRow) {
+          db.prepare(
+            `INSERT INTO note_codes (code, note_id, user_id, value, status, issued_at, expires_at, created_at)
+             VALUES (?, ?, ?, ?, 'active', ?, ?, ?)`,
+          ).run(code, String(note.id), input.userId, Number(note.value), Number(note.issued_at), Number(note.expires_at), t);
+          codeRow = db.prepare("SELECT * FROM note_codes WHERE code = ? COLLATE NOCASE").get(code) as Row;
+        }
       }
       if (String(codeRow.user_id) !== String(input.userId)) throw new PaymentError("note code does not belong to this account", 403);
       if (String(codeRow.status) !== "active" || Number(codeRow.expires_at) <= t) {
@@ -661,7 +668,7 @@ export function settleNotePayment(db: DB, input: NotePaymentInput): NotePaymentR
         .prepare("UPDATE notes SET status = 'spent', spent_payment_id = ? WHERE id = ? AND status = 'available'")
         .run(paymentId, item.note.id);
       if (Number(spent.changes) !== 1) throw new PaymentError("a note was spent concurrently", 409);
-      db.prepare("UPDATE note_codes SET status = 'spent', spent_at = ?, payment_id = ? WHERE code = ? AND status = 'active'").run(t, paymentId, item.code);
+      db.prepare("UPDATE note_codes SET status = 'spent', spent_at = ?, payment_id = ? WHERE code = ? AND status = 'active'").run(t, paymentId, String(item.codeRow.code));
     }
 
     const changeCodes: string[] = [];

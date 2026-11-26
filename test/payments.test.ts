@@ -395,6 +395,25 @@ test("Amanat checkout: PINs, app-only approval, note settlement, offline sync an
     state.spentCodes = [firstCode, secondCode, changeCode, integrationCode, immediateCode];
   });
 
+  await t.test("typed signed note IDs resolve regardless of case", async () => {
+    const code = issueNoteCodes(app.db, payer.id, planDenominations(10_000, "rbi-offline"))[0]!;
+    const signedId = (app.db.prepare("SELECT note_id FROM note_codes WHERE code = ?").get(code) as Json).note_id as string;
+    assert.match(signedId, /^[0-9a-f]{64}$/);
+    const paid = await request("/api/notes/pay", {
+      method: "POST",
+      token: payer.token,
+      key: null,
+      body: {
+        intentRef: "app-note-case-1",
+        amountPaise: 10_000,
+        noteIds: [signedId.toUpperCase()],
+        idempotencyKey: "note-case-key-1",
+      },
+    });
+    assert.equal(paid.status, 201);
+    assert.equal(paid.data.state, "PAID");
+  });
+
   await t.test("offline reconnect applies each event once and keeps failures for review", async () => {
     const code = issueNoteCodes(app.db, payer.id, planDenominations(10_000, "rbi-offline"))[0]!;
     const event = {
