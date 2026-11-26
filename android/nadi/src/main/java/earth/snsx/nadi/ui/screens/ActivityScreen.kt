@@ -60,6 +60,9 @@ fun ActivityScreen(viewModel: NadiViewModel, navController: NavHostController, s
                             payment.memo?.takeIf { it.isNotBlank() }?.let {
                                 Text(text = it, style = MaterialTheme.typography.bodySmall)
                             }
+                            payment.intentRef?.takeIf { it.isNotBlank() }?.let {
+                                Text(text = "Amanat intent $it", style = MaterialTheme.typography.bodySmall)
+                            }
                             Text(
                                 text = SimpleDateFormat("dd MMM, HH:mm", Locale.getDefault()).format(Date(payment.createdAt)),
                                 style = MaterialTheme.typography.bodySmall,

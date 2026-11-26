@@ -345,6 +345,9 @@ class BankViewModel(app: Application) : AndroidViewModel(app) {
             val decision = repo.approvePaymentRequest(id, bankingPin)
             val settled = decision.state?.takeIf { it.isNotBlank() } ?: "approved"
             _state.update { it.copy(info = "Amanat payment $settled in SNSX Bank only.") }
+            val selected = _state.value.selectedAccountId
+            fetchAccounts()
+            if (selected != null) runCatching { fetchDetail(selected) }
             fetchPaymentRequests()
         }
     }

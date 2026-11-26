@@ -64,6 +64,7 @@ data class PaymentView(
     val payerName: String? = null,
     val merchantId: String? = null,
     val merchantName: String? = null,
+    val intentRef: String? = null,
 )
 
 data class AlertView(

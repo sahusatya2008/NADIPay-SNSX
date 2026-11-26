@@ -716,6 +716,7 @@ class NadiRepository(private val context: Context, private val store: NadiStore)
         payerName = NadiJson.string(map, "payerName"),
         merchantId = NadiJson.string(map, "merchantId"),
         merchantName = NadiJson.string(map, "merchantName"),
+        intentRef = NadiJson.string(map, "intentRef"),
     )
 
     private fun alertOf(map: Map<String, Any?>): AlertView = AlertView(

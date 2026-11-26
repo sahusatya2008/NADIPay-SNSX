@@ -12,6 +12,8 @@ type Json = Record<string, any>;
 const KEY = "nadi-amanat-test-key-0123456789abcdef";
 const SPIN = "4821";
 const BANKING_PIN = "7391";
+const PAYER_EMAIL = "checkout.payer@example.com";
+const MERCHANT_NAME = "Amanat Test Merchant";
 
 async function boot() {
   const dir = mkdtempSync(join(tmpdir(), "nadi-payments-test-"));
@@ -139,12 +141,26 @@ test("Amanat checkout: PINs, app-only approval, note settlement, offline sync an
   });
 
   await t.test("integration intents are keyed, phone-matched and never approve payments", async () => {
-    const body = { intentRef: "intent-bank-1", mode: "SNSX_BANK", amountPaise: 25_000, phone, payerName: "Amanat Checkout Payer" };
+    const body = {
+      intentRef: "intent-bank-1",
+      mode: "SNSX_BANK",
+      amountPaise: 25_000,
+      phone,
+      payerName: "Amanat Checkout Payer",
+      payerEmail: PAYER_EMAIL,
+      merchantName: MERCHANT_NAME,
+    };
     assert.equal((await request("/api/amanat/integration/payment-intents", { method: "POST", body, key: null })).status, 401);
     assert.equal(
       (await request("/api/amanat/integration/payment-intents", { method: "POST", body: { ...body, mode: "CASH" } })).status,
       400,
     );
+    const badEmail = await request("/api/amanat/integration/payment-intents", {
+      method: "POST",
+      body: { ...body, intentRef: "intent-bad-email", payerEmail: "not-an-email" },
+    });
+    assert.equal(badEmail.status, 400);
+    assert.match(String(badEmail.data.error), /email/i);
 
     const unknown = await request("/api/amanat/integration/payment-intents", {
       method: "POST",
@@ -171,6 +187,8 @@ test("Amanat checkout: PINs, app-only approval, note settlement, offline sync an
     const viewed = await request("/api/amanat/integration/payment-intents/intent-bank-1");
     assert.equal(viewed.status, 200);
     assert.equal(viewed.data.state, "PENDING_APPROVAL");
+    assert.equal(viewed.data.payerEmail, PAYER_EMAIL);
+    assert.equal(viewed.data.merchantName, MERCHANT_NAME);
     assert.ok((viewed.data.events as Json[]).some((e) => e.action === "PAYMENT_INTENT_CREATED"));
     assert.equal((await request("/api/amanat/integration/payment-intents/not-a-ref")).status, 404);
 
@@ -263,6 +281,28 @@ test("Amanat checkout: PINs, app-only approval, note settlement, offline sync an
     assert.ok(actions.includes("BANKING_PIN_VERIFIED"));
     assert.ok(actions.includes("PAYMENT_APPROVED"));
     assert.ok(actions.includes("PAYMENT_SETTLED"));
+
+    const bankPayment = app.db
+      .prepare("SELECT * FROM payments WHERE intent_ref = ?")
+      .get("intent-bank-1") as Json;
+    assert.ok(bankPayment);
+    assert.equal(bankPayment.payer_email, PAYER_EMAIL);
+    assert.equal(bankPayment.merchant_name, MERCHANT_NAME);
+    assert.match(String(bankPayment.memo), /Amanat Test Merchant/);
+    assert.match(String(bankPayment.memo), /0% Amanat platform fee on UPI/);
+    const settledAlert = app.db
+      .prepare("SELECT * FROM alerts WHERE payment_id = ? AND kind = 'AMANAT_PAYMENT'")
+      .get(bankPayment.id) as Json;
+    assert.ok(settledAlert);
+    assert.match(String(settledAlert.body), /Amanat Test Merchant/);
+    assert.ok(!String(settledAlert.body).includes(PAYER_EMAIL));
+
+    const appTransactions = await request("/api/transactions", { token: payer.token, key: null });
+    assert.equal(appTransactions.status, 200);
+    const appTxn = (appTransactions.data.payments as Json[]).find((row) => row.id === bankPayment.id);
+    assert.equal(appTxn?.intentRef, "intent-bank-1");
+    assert.equal(appTxn?.payerEmail, PAYER_EMAIL);
+    assert.equal(appTxn?.merchantName, MERCHANT_NAME);
 
     const rejected = await request(`/api/payment-requests/${state.rejectRef}/reject`, {
       method: "POST",
@@ -371,10 +411,21 @@ test("Amanat checkout: PINs, app-only approval, note settlement, offline sync an
         noteIds: [integrationCode],
         idempotencyKey: "int-note-key-1",
         phone: `+91${phone}`,
+        mode: "QR",
+        payerName: "Amanat Checkout Payer",
+        payerEmail: PAYER_EMAIL,
+        merchantName: MERCHANT_NAME,
       },
     });
     assert.equal(integrationPay.status, 201);
     assert.equal(integrationPay.data.state, "PAID");
+    const notePayment = app.db.prepare("SELECT * FROM payments WHERE intent_ref = ?").get("int-note-1") as Json;
+    assert.equal(notePayment.payer_email, PAYER_EMAIL);
+    assert.equal(notePayment.merchant_name, MERCHANT_NAME);
+    assert.match(String(notePayment.memo), /Amanat Test Merchant/);
+    assert.ok(
+      app.db.prepare("SELECT 1 FROM alerts WHERE payment_id = ? AND kind = 'AMANAT_PAYMENT'").get(notePayment.id),
+    );
     const wrongPhone = await request("/api/amanat/integration/note-payments", {
       method: "POST",
       body: { intentRef: "int-note-wrong", amountPaise: 10_000, noteIds: [integrationCode], idempotencyKey: "wrong-key", phone: "9999999998" },
@@ -384,13 +435,20 @@ test("Amanat checkout: PINs, app-only approval, note settlement, offline sync an
     const immediateCode = issueNoteCodes(app.db, payer.id, planDenominations(10_000, "rbi-offline"))[0]!;
     const immediate = await request("/api/amanat/integration/payment-intents", {
       method: "POST",
-      body: { intentRef: "intent-immediate-1", mode: "NADI_PAY", amountPaise: 10_000, phone, noteIds: [immediateCode] },
+      body: {
+        intentRef: "intent-immediate-1", mode: "NADI_PAY", amountPaise: 10_000, phone, noteIds: [immediateCode],
+        payerEmail: PAYER_EMAIL, merchantName: MERCHANT_NAME,
+      },
     });
     assert.equal(immediate.status, 201);
     assert.equal(immediate.data.state, "PAID");
     const immediateView = await request("/api/amanat/integration/payment-intents/intent-immediate-1");
     assert.equal(immediateView.data.state, "PAID");
+    assert.equal(immediateView.data.payerEmail, PAYER_EMAIL);
     assert.ok(immediateView.data.receiptRef);
+    const immediatePayment = app.db.prepare("SELECT * FROM payments WHERE intent_ref = ?").get("intent-immediate-1") as Json;
+    assert.equal(immediatePayment.payer_email, PAYER_EMAIL);
+    assert.match(String(immediatePayment.memo), /Amanat Test Merchant/);
 
     state.spentCodes = [firstCode, secondCode, changeCode, integrationCode, immediateCode];
   });
@@ -461,8 +519,9 @@ test("Amanat checkout: PINs, app-only approval, note settlement, offline sync an
     assert.equal(intents.status, 200);
     assert.ok(Array.isArray(intents.data.intents));
     assert.ok(Array.isArray(intents.data.audit));
-    assert.ok((intents.data.intents as Json[]).some((i) => i.intentRef === "intent-bank-1" && i.state === "PAID"));
+    assert.ok((intents.data.intents as Json[]).some((i) => i.intentRef === "intent-bank-1" && i.state === "PAID" && i.payerEmail === PAYER_EMAIL));
     assert.ok((intents.data.intents as Json[]).some((i) => i.intentRef === "intent-immediate-1" && i.state === "PAID"));
+    assert.ok((intents.data.intents as Json[]).every((i) => !String(i.payerEmail ?? "").includes("not-an-email")));
     assert.ok((intents.data.intents as Json[]).every((i) => !String(i.phoneMasked ?? "").includes(phone)));
 
     const payments = await request("/api/admin/note-payments", { token: adminToken, key: null });

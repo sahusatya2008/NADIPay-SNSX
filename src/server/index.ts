@@ -662,7 +662,7 @@ const handler = async (req: IncomingMessage, res: ServerResponse) => {
       if (!user) return;
       const rows = db
         .prepare(
-          `SELECT p.*, pu.name AS payer_name, mu.name AS merchant_name
+          `SELECT p.*, pu.name AS registered_payer_name, mu.name AS registered_merchant_name
            FROM payments p LEFT JOIN users pu ON pu.id = p.payer_id LEFT JOIN users mu ON mu.id = p.merchant_id
            WHERE p.payer_id = ? OR p.merchant_id = ? ORDER BY p.created_at DESC LIMIT 100`,
         )
@@ -678,10 +678,12 @@ const handler = async (req: IncomingMessage, res: ServerResponse) => {
           createdAt: r.created_at,
           settledAt: r.settled_at,
           settlementRef: r.settlement_ref,
+          intentRef: r.intent_ref ? String(r.intent_ref) : null,
           payerId: r.payer_id,
-          payerName: r.payer_name,
+          payerName: r.payer_name ?? r.registered_payer_name,
+          payerEmail: r.payer_email ?? null,
           merchantId: r.merchant_id,
-          merchantName: r.merchant_name,
+          merchantName: r.merchant_name ?? r.registered_merchant_name,
         })),
       });
     }

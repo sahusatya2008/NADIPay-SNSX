@@ -105,7 +105,11 @@ export function migrate(db: DB): void {
       risk_decision TEXT,
       receipt_json TEXT,
       batch_id TEXT,
-      seed INTEGER NOT NULL DEFAULT 0
+      seed INTEGER NOT NULL DEFAULT 0,
+      intent_ref TEXT,
+      payer_name TEXT,
+      payer_email TEXT,
+      merchant_name TEXT
     );
 
     CREATE TABLE IF NOT EXISTS settlements (
@@ -338,6 +342,7 @@ export function migrate(db: DB): void {
       mode TEXT NOT NULL,
       amount INTEGER NOT NULL,
       payer_name TEXT,
+      payer_email TEXT,
       merchant_name TEXT,
       state TEXT NOT NULL,
       approval_ref TEXT UNIQUE,
@@ -433,10 +438,22 @@ export function migrate(db: DB): void {
     CREATE INDEX IF NOT EXISTS idx_payment_audit_intent ON payment_audit(intent_ref, created_at);
   `);
 
-  const alertColumns = db.prepare("PRAGMA table_info(alerts)").all() as { name: string }[];
-  if (!alertColumns.some((c) => c.name === "dismissed")) {
-    db.exec("ALTER TABLE alerts ADD COLUMN dismissed INTEGER NOT NULL DEFAULT 0");
-  }
+  const ensureColumn = (table: string, name: string, definition: string) => {
+    const columns = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+    if (!columns.some((column) => column.name === name)) {
+      db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${definition}`);
+    }
+  };
+
+  ensureColumn("alerts", "dismissed", "INTEGER NOT NULL DEFAULT 0");
+
+  // Existing sandboxes predate the Amanat payer/receipt columns.
+  ensureColumn("payments", "intent_ref", "TEXT");
+  ensureColumn("payments", "payer_name", "TEXT");
+  ensureColumn("payments", "payer_email", "TEXT");
+  ensureColumn("payments", "merchant_name", "TEXT");
+  ensureColumn("payment_intents", "payer_email", "TEXT");
+  db.exec("CREATE INDEX IF NOT EXISTS idx_payments_intent ON payments(intent_ref)");
 
   const linkColumns = db.prepare("PRAGMA table_info(bank_links)").all() as { name: string }[];
   const addLinkColumn = (name: string, definition: string) => {

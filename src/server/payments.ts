@@ -46,6 +46,8 @@ export type NotePaymentInput = {
   source?: string;
   mode?: string;
   payerName?: string;
+  payerEmail?: string;
+  merchantName?: string;
   outboxEventId?: string;
   outboxKind?: string;
   outboxCreatedAt?: number;
@@ -67,6 +69,36 @@ function maskPhone(value: unknown): string {
 function maskCode(value: unknown): string {
   const code = String(value ?? "");
   return code.length > 6 ? `${code.slice(0, 2)}…${code.slice(-4)}` : "****";
+}
+
+function payerEmail(value: unknown): string | null {
+  const email = String(value ?? "").trim().toLowerCase().slice(0, 160);
+  if (!email) return null;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw new PaymentError("a valid payer email is required for the receipt", 400);
+  return email;
+}
+
+function merchantLabel(value: unknown): string {
+  return String(value ?? "").trim().replace(/\s+/g, " ").slice(0, 120) || "Amanat Pay checkout";
+}
+
+function amanatMemo(merchantName: unknown): string {
+  return `Amanat Pay checkout · ${merchantLabel(merchantName)} · 0% Amanat platform fee on UPI`;
+}
+
+function payerAlert(db: DB, userId: string, merchantName: unknown, amountPaise: number, receiptRef: string, paymentId: string): void {
+  const merchant = merchantLabel(merchantName);
+  db.prepare(
+    `INSERT INTO alerts (id, user_id, kind, title, body, payment_id, severity, read, dismissed, created_at)
+     VALUES (?, ?, 'AMANAT_PAYMENT', ?, ?, ?, 'info', 0, 0, ?)`,
+  ).run(
+    id("alt"),
+    userId,
+    "Amanat payment settled",
+    `₹${(amountPaise / 100).toFixed(2)} paid to ${merchant}. Receipt ${receiptRef}. Sandbox only — no real money moved.`,
+    paymentId,
+    now(),
+  );
 }
 
 function digitsOnly(value: unknown): boolean {
@@ -268,8 +300,9 @@ export function createPaymentIntent(db: DB, input: Record<string, unknown>) {
   const amount = amountFrom(input.amountPaise);
   const phone = normalizePhone(input.phone);
   if (phone.length !== 10) throw new PaymentError("a valid 10-digit registered mobile number is required");
-  const payerName = String(input.payerName ?? "").trim().slice(0, 120) || null;
-  const merchantName = String(input.merchantName ?? "Amanat Pay checkout").trim().slice(0, 120) || "Amanat Pay checkout";
+  const payerName = String(input.payerName ?? "").trim().replace(/\s+/g, " ").slice(0, 120) || null;
+  const email = payerEmail(input.payerEmail);
+  const merchantName = merchantLabel(input.merchantName);
   const noteIds = Array.isArray(input.noteIds) ? input.noteIds.map((code) => String(code).trim()).filter(Boolean) : [];
 
   const existing = findIntent(db, intentRef);
@@ -278,7 +311,8 @@ export function createPaymentIntent(db: DB, input: Record<string, unknown>) {
       String(existing.mode) === mode &&
       Number(existing.amount) === amount &&
       isSamePhone(existing.phone, phone) &&
-      String(existing.payer_name ?? "") === String(payerName ?? "");
+      String(existing.payer_name ?? "") === String(payerName ?? "") &&
+      (!existing.payer_email || !email || String(existing.payer_email) === email);
     if (!same) throw new PaymentError("intentRef is already used by a different payment intent", 409);
     return intentSummary(existing);
   }
@@ -293,10 +327,10 @@ export function createPaymentIntent(db: DB, input: Record<string, unknown>) {
 
   db.prepare(
     `INSERT INTO payment_intents
-       (id, intent_ref, nadi_user_id, phone, mode, amount, payer_name, merchant_name, state,
+       (id, intent_ref, nadi_user_id, phone, mode, amount, payer_name, payer_email, merchant_name, state,
         approval_ref, reason, note_ids, receipt_ref, paid_at, change_note_ids, idempotency_key,
         source, expires_at, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, ?, 'INTEGRATION', ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, ?, 'INTEGRATION', ?, ?, ?)`,
   ).run(
     intentId,
     intentRef,
@@ -305,6 +339,7 @@ export function createPaymentIntent(db: DB, input: Record<string, unknown>) {
     mode,
     amount,
     payerName,
+    email,
     merchantName,
     state,
     immediate ? null : approvalRef,
@@ -336,6 +371,8 @@ export function createPaymentIntent(db: DB, input: Record<string, unknown>) {
         idempotencyKey: idempotencyKey!,
         mode,
         payerName: payerName ?? undefined,
+        payerEmail: email ?? undefined,
+        merchantName,
         source: "INTEGRATION",
       });
       return { ...intentSummary(findIntent(db, intentRef)!), ...result };
@@ -370,6 +407,9 @@ export function getPaymentIntent(db: DB, intentRef: string) {
   return {
     intentRef: String(row.intent_ref),
     state: String(row.state),
+    ...(row.payer_name ? { payerName: String(row.payer_name) } : {}),
+    ...(row.payer_email ? { payerEmail: String(row.payer_email) } : {}),
+    merchantName: merchantLabel(row.merchant_name),
     ...(row.paid_at ? { paidAt: Number(row.paid_at) } : {}),
     ...(row.receipt_ref ? { receiptRef: String(row.receipt_ref) } : {}),
     ...(row.change_note_ids ? { changeNoteIds: parseIds(row.change_note_ids) } : {}),
@@ -394,7 +434,9 @@ export function listPaymentRequests(db: DB, userId: string) {
       amountPaise: Number(row.amount),
       mode: String(row.mode),
       provider: String(row.mode),
-      merchantName: String(row.merchant_name ?? "Amanat Pay checkout"),
+      merchantName: merchantLabel(row.merchant_name),
+      payerName: row.payer_name ? String(row.payer_name) : null,
+      payerEmail: row.payer_email ? String(row.payer_email) : null,
       state: String(row.state),
       createdAt: Number(row.created_at),
       expiresAt: Number(row.expires_at),
@@ -460,22 +502,37 @@ export function approvePaymentRequest(db: DB, userId: string, approvalRef: strin
        VALUES (?, ?, ?, ?, ?, 'BANK_DEBIT', ?, 'DEBITED', ?)`,
     ).run(bankPaymentId, intentRef, userId, String(currentAccount.id), amount, reference, t);
 
+    const merchantName = merchantLabel(row.merchant_name);
     db.prepare(
       `INSERT INTO payments
          (id, payer_id, merchant_id, amount, note_ids, memo, channel, offline, created_at,
-          settled_at, settlement_ref, status, receipt_json)
-       VALUES (?, ?, ?, ?, '[]', ?, ?, 0, ?, ?, ?, 'settled', ?)`,
+          settled_at, settlement_ref, status, receipt_json, intent_ref, payer_name, payer_email, merchant_name)
+       VALUES (?, ?, ?, ?, '[]', ?, ?, 0, ?, ?, ?, 'settled', ?, ?, ?, ?, ?)`,
     ).run(
       paymentId,
       userId,
       userId,
       amount,
-      `Amanat Pay checkout · ${String(row.merchant_name ?? "Amanat Pay checkout")} · 0% Amanat platform fee on UPI`,
+      amanatMemo(merchantName),
       `amanat-${String(row.mode).toLowerCase()}`,
       t,
       t,
       receiptRef,
-      JSON.stringify({ kind: "amanat-receipt", intentRef, receiptRef, amountPaise: amount, mode: row.mode, environment: "RBI_SANDBOX" }),
+      JSON.stringify({
+        kind: "amanat-receipt",
+        intentRef,
+        receiptRef,
+        amountPaise: amount,
+        mode: row.mode,
+        merchantName,
+        payerName: row.payer_name ?? null,
+        payerEmail: row.payer_email ?? null,
+        environment: "RBI_SANDBOX",
+      }),
+      intentRef,
+      row.payer_name ?? null,
+      row.payer_email ?? null,
+      merchantName,
     );
 
     db.prepare("UPDATE payment_intents SET state = 'APPROVED', updated_at = ? WHERE id = ?").run(t, row.id);
@@ -484,6 +541,7 @@ export function approvePaymentRequest(db: DB, userId: string, approvalRef: strin
       "UPDATE payment_intents SET state = 'PAID', receipt_ref = ?, paid_at = ?, updated_at = ? WHERE id = ?",
     ).run(receiptRef, t, t, row.id);
     paymentAudit(db, { intentRef, userId, source: "APP", action: "PAYMENT_SETTLED", detail: { receiptRef, amountPaise: amount, paymentId } });
+    payerAlert(db, userId, merchantName, amount, receiptRef, paymentId);
     db.exec("COMMIT");
   } catch (err) {
     db.exec("ROLLBACK");
@@ -573,6 +631,9 @@ export function settleNotePayment(db: DB, input: NotePaymentInput): NotePaymentR
   if (prior) return checkReplay(prior, input);
 
   const existingIntent = findIntent(db, intentRef);
+  const amanatPayment = String(input.source ?? existingIntent?.source ?? "") === "INTEGRATION";
+  const merchantName = merchantLabel(input.merchantName ?? existingIntent?.merchant_name);
+  const email = payerEmail(input.payerEmail ?? existingIntent?.payer_email);
   if (existingIntent && String(existingIntent.state) === "PAID") {
     const settled = db.prepare("SELECT * FROM note_payments WHERE intent_ref = ?").get(intentRef) as Row | undefined;
     // Only the exact (intentRef, idempotencyKey) pair is a replay. A new key
@@ -640,10 +701,10 @@ export function settleNotePayment(db: DB, input: NotePaymentInput): NotePaymentR
       const mode = input.mode ? requireMode(input.mode) : "QR";
       db.prepare(
         `INSERT INTO payment_intents
-           (id, intent_ref, nadi_user_id, phone, mode, amount, payer_name, merchant_name, state,
+           (id, intent_ref, nadi_user_id, phone, mode, amount, payer_name, payer_email, merchant_name, state,
             approval_ref, reason, note_ids, receipt_ref, paid_at, change_note_ids, idempotency_key,
             source, expires_at, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 'Amanat Pay checkout', 'PROCESSING', NULL, NULL, ?, NULL, NULL, NULL, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'PROCESSING', NULL, NULL, ?, NULL, NULL, NULL, ?, ?, ?, ?, ?)`,
       ).run(
         id("ppi"),
         intentRef,
@@ -651,7 +712,9 @@ export function settleNotePayment(db: DB, input: NotePaymentInput): NotePaymentR
         normalizePhone(user.phone),
         mode,
         amount,
-        input.payerName ? String(input.payerName).slice(0, 120) : null,
+        input.payerName ? String(input.payerName).trim().slice(0, 120) : null,
+        email,
+        merchantName,
         JSON.stringify(codes),
         idempotencyKey,
         String(input.source ?? "APP"),
@@ -695,20 +758,35 @@ export function settleNotePayment(db: DB, input: NotePaymentInput): NotePaymentR
     db.prepare(
       `INSERT INTO payments
          (id, payer_id, merchant_id, amount, note_ids, memo, channel, offline, created_at,
-          settled_at, settlement_ref, status, receipt_json)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, 'settled', ?)`,
+          settled_at, settlement_ref, status, receipt_json, intent_ref, payer_name, payer_email, merchant_name)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, 'settled', ?, ?, ?, ?, ?)`,
     ).run(
       paymentId,
       input.userId,
       input.userId,
       amount,
       JSON.stringify(selected.map((item) => String(item.note.id))),
-      `Amanat Pay checkout · 0% Amanat platform fee on UPI`,
+      amanatPayment ? amanatMemo(merchantName) : "Amanat Pay checkout · 0% Amanat platform fee on UPI",
       "amanat-note",
       t,
       t,
       receiptRef,
-      JSON.stringify({ kind: "amanat-receipt", intentRef, receiptRef, amountPaise: amount, changePaise, changeNoteIds: changeCodes, environment: "RBI_SANDBOX" }),
+      JSON.stringify({
+        kind: "amanat-receipt",
+        intentRef,
+        receiptRef,
+        amountPaise: amount,
+        changePaise,
+        changeNoteIds: changeCodes,
+        merchantName: amanatPayment ? merchantName : null,
+        payerName: input.payerName ? String(input.payerName).trim().slice(0, 120) : null,
+        payerEmail: email,
+        environment: "RBI_SANDBOX",
+      }),
+      intentRef,
+      input.payerName ? String(input.payerName).trim().slice(0, 120) : null,
+      email,
+      amanatPayment ? merchantName : null,
     );
     db.prepare(
       `INSERT INTO bank_payments (id, intent_ref, user_id, account_id, amount, kind, reference, status, created_at)
@@ -761,6 +839,7 @@ export function settleNotePayment(db: DB, input: NotePaymentInput): NotePaymentR
       action: "NOTE_PAYMENT_SETTLED",
       detail: { amountPaise: amount, changePaise, changeNotes: changeCodes.length, receiptRef, spentNotes: codes.length },
     });
+    if (amanatPayment) payerAlert(db, input.userId, merchantName, amount, receiptRef, paymentId);
     db.exec("COMMIT");
   } catch (err) {
     db.exec("ROLLBACK");
@@ -799,8 +878,10 @@ export function integrationNotePayment(db: DB, input: Record<string, unknown>) {
     noteIds: Array.isArray(input.noteIds) ? (input.noteIds as unknown[]) : [],
     idempotencyKey: String(input.idempotencyKey ?? ""),
     source: "INTEGRATION",
-    mode: "QR",
+    mode: input.mode ? requireMode(input.mode) : "QR",
     payerName: input.payerName ? String(input.payerName) : undefined,
+    payerEmail: input.payerEmail ?? undefined,
+    merchantName: input.merchantName ?? undefined,
   });
 }
 
@@ -987,7 +1068,8 @@ export function adminPaymentIntents(db: DB) {
       nadiUserId: row.nadi_user_id ? String(row.nadi_user_id) : null,
       holderName: row.user_name ? String(row.user_name) : null,
       payerName: row.payer_name ? String(row.payer_name) : null,
-      merchantName: String(row.merchant_name ?? "Amanat Pay checkout"),
+      payerEmail: row.payer_email ? String(row.payer_email) : null,
+      merchantName: merchantLabel(row.merchant_name),
       approvalRef: row.approval_ref ? String(row.approval_ref) : null,
       receiptRef: row.receipt_ref ? String(row.receipt_ref) : null,
       reason: row.reason ? String(row.reason) : null,
@@ -1004,8 +1086,11 @@ export function adminPaymentIntents(db: DB) {
 export function adminNotePayments(db: DB) {
   const rows = db
     .prepare(
-      `SELECT n.*, u.phone AS user_phone, u.name AS user_name FROM note_payments n
+      `SELECT n.*, u.phone AS user_phone, u.name AS user_name,
+        i.merchant_name AS intent_merchant_name, i.payer_email AS intent_payer_email
+       FROM note_payments n
        LEFT JOIN users u ON u.id = n.user_id
+       LEFT JOIN payment_intents i ON i.intent_ref = n.intent_ref
        ORDER BY n.created_at DESC LIMIT 300`,
     )
     .all() as Row[];
@@ -1017,6 +1102,8 @@ export function adminNotePayments(db: DB) {
       userId: String(row.user_id),
       userName: row.user_name ? String(row.user_name) : null,
       phoneMasked: maskPhone(row.user_phone),
+      payerEmail: row.intent_payer_email ? String(row.intent_payer_email) : null,
+      merchantName: row.intent_merchant_name ? merchantLabel(row.intent_merchant_name) : null,
       amountPaise: Number(row.amount),
       paidPaise: Number(row.paid_amount),
       changePaise: Number(row.change_paise),
