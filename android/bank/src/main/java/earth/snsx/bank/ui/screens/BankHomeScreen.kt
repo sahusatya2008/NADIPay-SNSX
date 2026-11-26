@@ -55,6 +55,9 @@ fun BankHomeScreen(viewModel: BankViewModel, navController: NavHostController) {
         it.status.equals("pending", ignoreCase = true) &&
             it.provider.equals("SNSX_BANK", ignoreCase = true)
     }
+    val terminalPaymentStates = setOf("APPROVED", "REJECTED", "EXPIRED", "PAID", "SETTLED", "COMPLETED", "FAILED", "CANCELLED")
+    val pendingPayments = state.paymentRequests.count { it.state.uppercase() !in terminalPaymentStates }
+    val pendingApprovals = pendingAmanat + pendingPayments
 
     BankScaffold(
         title = "SNSX Bank",
@@ -99,8 +102,8 @@ fun BankHomeScreen(viewModel: BankViewModel, navController: NavHostController) {
                 )
                 BankStatTile(
                     label = "Amanat approvals",
-                    value = pendingAmanat.toString(),
-                    caption = if (pendingAmanat > 0) "Waiting in this app" else "Nothing pending",
+                    value = pendingApprovals.toString(),
+                    caption = if (pendingApprovals > 0) "Waiting in this app" else "Nothing pending",
                     accent = MaterialTheme.colorScheme.tertiary,
                     modifier = Modifier.weight(1f),
                 )
@@ -139,12 +142,18 @@ fun BankHomeScreen(viewModel: BankViewModel, navController: NavHostController) {
             )
             Spacer(Modifier.height(8.dp))
             SecondaryButton(
-                text = if (pendingAmanat > 0) {
-                    "Amanat connection requests ($pendingAmanat)"
+                text = if (pendingApprovals > 0) {
+                    "Amanat approvals ($pendingApprovals)"
                 } else {
-                    "Amanat connection requests"
+                    "Amanat connections & payments"
                 },
                 onClick = { navController.navigate("amanat-requests") },
+            )
+            Spacer(Modifier.height(8.dp))
+            SecondaryButton(
+                text = "Set sPIN & banking PIN · " +
+                    if (state.pinStatus?.spinSet == true && state.pinStatus?.bankingPinSet == true) "set" else "not set",
+                onClick = { navController.navigate("pin-setup") },
             )
 
             Spacer(Modifier.height(16.dp))

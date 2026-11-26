@@ -86,4 +86,16 @@ interface NadiApiService {
         @Path("id") id: String,
         @Body body: JsonObject,
     ): JsonElement
+
+    @GET("api/pins/status")
+    suspend fun pinStatus(@Header("Authorization") auth: String): JsonElement
+
+    @POST("api/pins/setup")
+    suspend fun setupPins(@Header("Authorization") auth: String, @Body body: JsonObject): JsonElement
+
+    @POST("api/notes/pay")
+    suspend fun payWithNotes(@Header("Authorization") auth: String, @Body body: JsonObject): JsonElement
+
+    @POST("api/offline/sync")
+    suspend fun syncOffline(@Header("Authorization") auth: String, @Body body: JsonObject): JsonElement
 }

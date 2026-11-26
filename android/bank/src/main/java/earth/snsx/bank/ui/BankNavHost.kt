@@ -14,6 +14,7 @@ import earth.snsx.bank.ui.screens.BankAuthScreen
 import earth.snsx.bank.ui.screens.BankCreateAccountScreen
 import earth.snsx.bank.ui.screens.BankHomeScreen
 import earth.snsx.bank.ui.screens.BankLinkScreen
+import earth.snsx.bank.ui.screens.BankPinSetupScreen
 
 @Composable
 fun BankNavHost(viewModel: BankViewModel) {
@@ -62,6 +63,9 @@ fun BankNavHost(viewModel: BankViewModel) {
         }
         composable("amanat-requests") {
             BankAmanatRequestsScreen(viewModel = viewModel, navController = navController)
+        }
+        composable("pin-setup") {
+            BankPinSetupScreen(viewModel = viewModel, navController = navController)
         }
     }
 }

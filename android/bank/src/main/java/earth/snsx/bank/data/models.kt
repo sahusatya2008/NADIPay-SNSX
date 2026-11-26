@@ -200,6 +200,37 @@ data class AmanatDecisionResponse(
     val status: String = "",
 )
 
+/** PINS live only on the server; these models carry set/not-set flags and the setup request. */
+data class PinStatus(
+    val spinSet: Boolean = false,
+    val bankingPinSet: Boolean = false,
+    val updatedAt: Long = 0L,
+    val lockedUntil: Long? = null,
+)
+
+data class PinSetupRequest(val spin: String, val bankingPin: String)
+
+data class PinSetupResponse(val ok: Boolean = false, val status: String? = null)
+
+/** Amanat checkout intents. Approval is app-only and always needs the banking PIN. */
+data class PaymentIntent(
+    val id: String = "",
+    val intentRef: String = "",
+    val amountPaise: Long = 0L,
+    val mode: String = "",
+    val provider: String = "",
+    val merchantName: String = "",
+    val state: String = "PENDING",
+    val createdAt: String = "",
+    val expiresAt: String = "",
+)
+
+data class PaymentApprovalRequest(val bankingPin: String)
+
+data class PaymentRejectionRequest(val reason: String)
+
+data class PaymentDecisionResponse(val ok: Boolean = false, val state: String? = null)
+
 data class OkResponse(val ok: Boolean = false)
 
 data class ApiError(val error: String? = null, val message: String? = null)
@@ -224,4 +255,6 @@ data class BankUiState(
     val linkRequests: List<IncomingLinkRequest> = emptyList(),
     val moneyRequests: List<MoneyRequest> = emptyList(),
     val amanatRequests: List<AmanatRequest> = emptyList(),
+    val pinStatus: PinStatus? = null,
+    val paymentRequests: List<PaymentIntent> = emptyList(),
 )

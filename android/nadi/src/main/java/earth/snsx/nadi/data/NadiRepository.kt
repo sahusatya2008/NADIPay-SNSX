@@ -14,6 +14,7 @@ import retrofit2.HttpException
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import java.io.IOException
+import java.util.UUID
 
 data class Snapshot(
     val user: NadiUser? = null,
@@ -241,6 +242,16 @@ class NadiRepository(private val context: Context, private val store: NadiStore)
         return refreshAmanatRequests()
     }
 
+    /** Only set/not set flags come back; raw PINS are never cached or logged. */
+    suspend fun pinStatus(): PinStatusView = pinStatusOf(NadiJson.map(network { api.pinStatus(auth()) }))
+
+    suspend fun setupPins(spin: String, bankingPin: String): PinStatusView {
+        network {
+            api.setupPins(auth(), NadiJson.body("spin" to spin, "bankingPin" to bankingPin))
+        }
+        return pinStatus()
+    }
+
     suspend fun changeRole(role: String, businessName: String?, category: String?, city: String?): Snapshot {
         val body = mutableMapOf<String, Any?>("role" to role)
         if (!businessName.isNullOrBlank()) body["businessName"] = businessName.trim()
@@ -419,23 +430,112 @@ class NadiRepository(private val context: Context, private val store: NadiStore)
         )
     }
 
+    /**
+     * Pay with selected note codes. The outbox record is committed to disk
+     * before the network call, so an offline attempt or a crash can never lose
+     * the payment; the idempotency key stays stable across retries.
+     */
+    suspend fun payWithNotes(
+        amountPaise: Long,
+        noteIds: List<String>,
+        intentRef: String? = null,
+    ): NotePayOutcome {
+        require(amountPaise > 0) { "Enter an amount to pay" }
+        require(noteIds.isNotEmpty()) { "Select at least one note to pay with" }
+        val id = "npay-${System.currentTimeMillis()}-${UUID.randomUUID().toString().take(8)}"
+        val payload = mutableMapOf<String, Any?>(
+            "amountPaise" to amountPaise,
+            "noteIds" to noteIds,
+            "idempotencyKey" to id,
+        )
+        intentRef?.trim()?.takeIf { it.isNotBlank() }?.let { payload["intentRef"] = it }
+        val event = store.enqueuePaymentEvent(
+            PaymentEvent(
+                id = id,
+                payload = payload,
+                createdAt = System.currentTimeMillis(),
+                ownerKey = paymentOwnerKey(),
+            ),
+        )
+        store.addSpent(noteIds)
+        if (!isOnline()) return NotePayOutcome(event, queued = true)
+        return try {
+            val result = notePayResultOf(NadiJson.map(network { api.payWithNotes(auth(), NadiJson.obj(payload)) }))
+            store.updatePaymentEvent(event.id, "synced", result.receiptRef)
+            NotePayOutcome(store.paymentOutbox.first { it.id == event.id }, result)
+        } catch (e: Exception) {
+            val code = (e.cause as? HttpException)?.code()
+            val retryable = code == null || code == 429 || code >= 500
+            store.updatePaymentEvent(
+                event.id,
+                if (retryable) "pending" else "failed",
+                error = e.message,
+            )
+            if (!retryable) store.removeSpent(noteIds)
+            NotePayOutcome(store.paymentOutbox.first { it.id == event.id }, queued = retryable)
+        }
+    }
+
     suspend fun syncPending(): SyncResult {
         val receipts = store.pendingReceipts
-        if (receipts.isEmpty()) return SyncResult()
-        val result = NadiJson.map(network { api.syncReceipts(auth(), NadiJson.obj(mapOf("receipts" to receipts))) })
-        val sync = SyncResult(
-            submitted = NadiJson.long(result, "submitted")?.toInt() ?: receipts.size,
-            accepted = NadiJson.long(result, "accepted")?.toInt() ?: 0,
-            duplicates = NadiJson.long(result, "duplicates")?.toInt() ?: 0,
-            flagged = NadiJson.long(result, "flagged")?.toInt() ?: 0,
-            settledPaise = NadiJson.long(result, "settledPaise") ?: 0,
-            refs = (result["refs"] as? List<*>)?.mapNotNull { it as? String } ?: emptyList(),
-            errors = (result["errors"] as? List<*>)?.mapNotNull { it as? String } ?: emptyList(),
-        )
-        val settledIds = (result["acceptedIds"] as? List<*>)?.mapNotNull { it as? String }.orEmpty() +
-            (result["duplicateIds"] as? List<*>)?.mapNotNull { it as? String }.orEmpty() +
-            (result["flaggedIds"] as? List<*>)?.mapNotNull { it as? String }.orEmpty()
-        store.removeReceiptIds(settledIds)
+        val events = store.pendingPaymentEvents(paymentOwnerKey())
+        if (receipts.isEmpty() && events.isEmpty()) return SyncResult()
+        var sync = SyncResult()
+        if (receipts.isNotEmpty()) {
+            val result = NadiJson.map(network { api.syncReceipts(auth(), NadiJson.obj(mapOf("receipts" to receipts))) })
+            sync = SyncResult(
+                submitted = NadiJson.long(result, "submitted")?.toInt() ?: receipts.size,
+                accepted = NadiJson.long(result, "accepted")?.toInt() ?: 0,
+                duplicates = NadiJson.long(result, "duplicates")?.toInt() ?: 0,
+                flagged = NadiJson.long(result, "flagged")?.toInt() ?: 0,
+                settledPaise = NadiJson.long(result, "settledPaise") ?: 0,
+                refs = (result["refs"] as? List<*>)?.mapNotNull { it as? String } ?: emptyList(),
+                errors = (result["errors"] as? List<*>)?.mapNotNull { it as? String } ?: emptyList(),
+            )
+            val settledIds = (result["acceptedIds"] as? List<*>)?.mapNotNull { it as? String }.orEmpty() +
+                (result["duplicateIds"] as? List<*>)?.mapNotNull { it as? String }.orEmpty() +
+                (result["flaggedIds"] as? List<*>)?.mapNotNull { it as? String }.orEmpty()
+            store.removeReceiptIds(settledIds)
+        }
+        if (events.isNotEmpty()) {
+            val body = NadiJson.obj(
+                mapOf(
+                    "events" to events.map { event ->
+                        mapOf(
+                            "id" to event.id,
+                            "kind" to event.kind,
+                            "payload" to event.payload,
+                            "createdAt" to event.createdAt,
+                        )
+                    },
+                ),
+            )
+            val result = NadiJson.map(network { api.syncOffline(auth(), body) })
+            var accepted = 0
+            var failed = 0
+            NadiJson.objectListAny(result["results"]).forEach { item ->
+                val id = NadiJson.string(item, "id") ?: return@forEach
+                val state = NadiJson.string(item, "state")?.uppercase().orEmpty()
+                val error = NadiJson.string(item, "error")
+                val rejected = error != null || state.contains("FAIL") || state.contains("REJECT") || state == "ERROR"
+                if (rejected) {
+                    store.updatePaymentEvent(id, "failed", error = error ?: "Server rejected this payment")
+                    failed++
+                } else {
+                    store.updatePaymentEvent(
+                        id,
+                        "synced",
+                        receiptRef = NadiJson.string(item, "receiptRef"),
+                    )
+                    accepted++
+                }
+            }
+            sync = sync.copy(
+                submitted = sync.submitted + events.size,
+                accepted = sync.accepted + accepted,
+                flagged = sync.flagged + failed,
+            )
+        }
         return sync
     }
 
@@ -445,6 +545,26 @@ class NadiRepository(private val context: Context, private val store: NadiStore)
         deviceKeys = null
         terminalKeys = null
     }
+
+    /** Stable local scope for queued payments; a different signed-in user cannot replay them. */
+    private fun paymentOwnerKey(): String = cached.user?.id?.takeIf { it.isNotBlank() }
+        ?: store.token?.let { NadiHash.sha256(it).take(16) }
+        ?: ""
+
+    private fun pinStatusOf(map: Map<String, Any?>): PinStatusView = PinStatusView(
+        spinSet = NadiJson.bool(map, "spinSet"),
+        bankingPinSet = NadiJson.bool(map, "bankingPinSet"),
+        updatedAt = NadiJson.long(map, "updatedAt") ?: 0L,
+        lockedUntil = NadiJson.long(map, "lockedUntil"),
+    )
+
+    private fun notePayResultOf(map: Map<String, Any?>): NotePayResult = NotePayResult(
+        state = NadiJson.string(map, "state") ?: "PAID",
+        paidPaise = NadiJson.long(map, "paidPaise") ?: 0L,
+        changeNoteIds = (map["changeNoteIds"] as? List<*>)?.mapNotNull { it as? String } ?: emptyList(),
+        receiptRef = NadiJson.string(map, "receiptRef"),
+        settledAt = NadiJson.long(map, "settledAt"),
+    )
 
     private fun bankLinkStateOf(map: Map<String, Any?>): BankLinkStateView {
         fun account(value: Any?): BankLinkAccountView {

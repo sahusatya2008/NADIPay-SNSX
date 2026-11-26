@@ -98,4 +98,30 @@ interface BankApiService {
         @Path("id") id: String,
         @Body body: AmanatDecisionRequest,
     ): AmanatDecisionResponse
+
+    @GET("api/pins/status")
+    suspend fun pinStatus(@Header("Authorization") auth: String): PinStatus
+
+    @POST("api/pins/setup")
+    suspend fun setupPins(
+        @Header("Authorization") auth: String,
+        @Body body: PinSetupRequest,
+    ): PinSetupResponse
+
+    @GET("api/payment-requests")
+    suspend fun paymentRequests(@Header("Authorization") auth: String): List<PaymentIntent>
+
+    @POST("api/payment-requests/{id}/approve")
+    suspend fun approvePaymentRequest(
+        @Header("Authorization") auth: String,
+        @Path("id") id: String,
+        @Body body: PaymentApprovalRequest,
+    ): PaymentDecisionResponse
+
+    @POST("api/payment-requests/{id}/reject")
+    suspend fun rejectPaymentRequest(
+        @Header("Authorization") auth: String,
+        @Path("id") id: String,
+        @Body body: PaymentRejectionRequest,
+    ): PaymentDecisionResponse
 }

@@ -107,6 +107,11 @@ fun PayScreen(viewModel: NadiViewModel, navController: NavHostController, state:
                 }
             }
 
+            OutlinedButton(
+                onClick = { navController.navigate("note-pay") },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Pay with notes / scan Amanat QR") }
+
             OutlinedTextField(
                 value = amount,
                 onValueChange = { amount = it.filter { c -> c.isDigit() } },

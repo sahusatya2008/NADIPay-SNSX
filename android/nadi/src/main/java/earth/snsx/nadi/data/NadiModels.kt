@@ -123,6 +123,58 @@ data class SyncResult(
     val errors: List<String> = emptyList(),
 )
 
+/** PINS are never returned or stored locally — only their set state. */
+data class PinStatusView(
+    val spinSet: Boolean = false,
+    val bankingPinSet: Boolean = false,
+    val updatedAt: Long = 0L,
+    val lockedUntil: Long? = null,
+)
+
+/** Result of POST /api/notes/pay for a note selection (change may be returned). */
+data class NotePayResult(
+    val state: String = "",
+    val paidPaise: Long = 0,
+    val changeNoteIds: List<String> = emptyList(),
+    val receiptRef: String? = null,
+    val settledAt: Long? = null,
+)
+
+/**
+ * One durable outbox record. The client id is also sent as the idempotency key
+ * so a retry after a crash can never pay the same note selection twice.
+ */
+data class PaymentEvent(
+    val id: String = "",
+    val kind: String = "NOTE_PAY",
+    val payload: Map<String, Any?> = emptyMap(),
+    val createdAt: Long = 0L,
+    val status: String = "pending",
+    val receiptRef: String? = null,
+    val error: String? = null,
+    /** Local-only owner scope; never sent to the server. */
+    val ownerKey: String = "",
+) {
+    val pending: Boolean get() = status.equals("pending", ignoreCase = true)
+    val failed: Boolean get() = status.equals("failed", ignoreCase = true)
+    val synced: Boolean get() = status.equals("synced", ignoreCase = true)
+    val clientRef: String get() = NadiJson.string(payload, "idempotencyKey") ?: id
+}
+
+data class NotePayOutcome(
+    val event: PaymentEvent,
+    val result: NotePayResult? = null,
+    val queued: Boolean = false,
+)
+
+/** Scanned `AMANATPAY1.<base64url JSON>` checkout payload. */
+data class AmanatQrPayload(
+    val slug: String = "",
+    val amountPaise: Long = 0,
+    val merchant: String = "",
+    val mode: String = "QR",
+)
+
 data class BankLinkAccountView(
     val id: String = "",
     val accountNumber: String = "",
@@ -214,6 +266,10 @@ data class NadiUiState(
     val lastSync: SyncResult? = null,
     val lastAccept: AcceptResult? = null,
     val lastPay: PayResult? = null,
+    val lastNotePay: NotePayResult? = null,
+    val paymentOutbox: List<PaymentEvent> = emptyList(),
+    val pinStatus: PinStatusView? = null,
+    val qrPayment: AmanatQrPayload? = null,
     val termsVersion: String = "nadi-offline-terms-v1.2",
     val demoOtp: String = "123456",
     val demoPin: String = "1234",

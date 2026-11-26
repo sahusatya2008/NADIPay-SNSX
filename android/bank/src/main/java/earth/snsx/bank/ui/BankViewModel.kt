@@ -46,6 +46,8 @@ class BankViewModel(app: Application) : AndroidViewModel(app) {
                 runCatching { fetchAccounts() }.onFailure { report(it) }
                 runCatching { fetchRequests() }.onFailure { report(it) }
                 runCatching { fetchAmanatRequests() }.onFailure { report(it) }
+                runCatching { fetchPaymentRequests() }.onFailure { report(it) }
+                runCatching { fetchPinStatus() }.onFailure { report(it) }
             }
         }
     }
@@ -109,6 +111,8 @@ class BankViewModel(app: Application) : AndroidViewModel(app) {
             runCatching { fetchAccounts() }.onFailure { report(it) }
             runCatching { fetchRequests() }.onFailure { report(it) }
             runCatching { fetchAmanatRequests() }.onFailure { report(it) }
+            runCatching { fetchPaymentRequests() }.onFailure { report(it) }
+            runCatching { fetchPinStatus() }.onFailure { report(it) }
         }
     }
 
@@ -141,6 +145,8 @@ class BankViewModel(app: Application) : AndroidViewModel(app) {
             fetchAccounts()
             fetchRequests()
             runCatching { fetchAmanatRequests() }.onFailure { report(it) }
+            runCatching { fetchPaymentRequests() }.onFailure { report(it) }
+            runCatching { fetchPinStatus() }.onFailure { report(it) }
             _state.update { it.copy(info = "Bank data refreshed from the server.") }
         }
     }
@@ -308,6 +314,50 @@ class BankViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ── Amanat PINS and payment intents ───────────────────────────────────────
+
+    fun refreshPinStatus() {
+        launch { fetchPinStatus() }
+    }
+
+    fun setupPins(spin: String, bankingPin: String) {
+        launch {
+            val status = repo.setupPins(spin, bankingPin)
+            _state.update {
+                it.copy(
+                    pinStatus = status,
+                    info = "sPIN and banking PIN saved on the server. PIN values are not stored in this app.",
+                )
+            }
+        }
+    }
+
+    fun refreshPaymentRequests() {
+        launch(busy = true) {
+            fetchPaymentRequests()
+            _state.update { it.copy(info = "Amanat payment intents refreshed.") }
+        }
+    }
+
+    /** Approval only happens here, with the banking PIN entered in the approval sheet. */
+    fun approvePaymentRequest(id: String, bankingPin: String) {
+        launch {
+            val decision = repo.approvePaymentRequest(id, bankingPin)
+            val settled = decision.state?.takeIf { it.isNotBlank() } ?: "approved"
+            _state.update { it.copy(info = "Amanat payment $settled in SNSX Bank only.") }
+            fetchPaymentRequests()
+        }
+    }
+
+    fun rejectPaymentRequest(id: String, reason: String) {
+        launch {
+            val decision = repo.rejectPaymentRequest(id, reason.trim().takeIf { it.isNotBlank() } ?: "Declined in SNSX Bank")
+            val settled = decision.state?.takeIf { it.isNotBlank() } ?: "rejected"
+            _state.update { it.copy(info = "Amanat payment $settled in SNSX Bank.") }
+            fetchPaymentRequests()
+        }
+    }
+
     fun requestMoney(accountId: String, amountRupees: String, reason: String) {
         val rupees = amountRupees.trim().toDoubleOrNull()
         val paise = if (rupees == null) 0L else (rupees * 100).roundToLong()
@@ -391,6 +441,16 @@ class BankViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun fetchAmanatRequests() {
         val requests = repo.amanatRequests()
         _state.update { it.copy(amanatRequests = requests) }
+    }
+
+    private suspend fun fetchPaymentRequests() {
+        val requests = repo.paymentRequests()
+        _state.update { it.copy(paymentRequests = requests) }
+    }
+
+    private suspend fun fetchPinStatus() {
+        val status = repo.pinStatus()
+        _state.update { it.copy(pinStatus = status) }
     }
 
     private suspend fun fetchDetail(id: String) {

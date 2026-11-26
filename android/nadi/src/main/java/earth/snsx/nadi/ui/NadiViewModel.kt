@@ -9,8 +9,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import earth.snsx.nadi.NadiApp
+import earth.snsx.nadi.data.AmanatQrPayload
 import earth.snsx.nadi.data.MerchantView
 import earth.snsx.nadi.data.NadiUiState
+import earth.snsx.nadi.q.AmanatPayCodec
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -37,6 +39,7 @@ class NadiViewModel(private val app: NadiApp) : AndroidViewModel(app) {
             authed = store.token != null,
             spentIds = store.spentIds,
             pendingReceipts = store.pendingReceipts,
+            paymentOutbox = store.paymentOutbox,
             lastIntent = store.lastIntent,
             online = repo.isOnline(),
             deepLink = NadiApp.deepLinkIntent,
@@ -45,6 +48,7 @@ class NadiViewModel(private val app: NadiApp) : AndroidViewModel(app) {
             viewModelScope.launch {
                 runCatching { publish(repo.refreshAll()) }
                     .onFailure { _state.value = _state.value.copy(error = it.message ?: "Could not refresh wallet") }
+                runCatching { _state.value = _state.value.copy(pinStatus = repo.pinStatus()) }
                 runCatching { syncQuiet() }
             }
         }
@@ -90,6 +94,7 @@ class NadiViewModel(private val app: NadiApp) : AndroidViewModel(app) {
             demoPin = snapshot.demoPin,
             spentIds = store.spentIds,
             pendingReceipts = store.pendingReceipts,
+            paymentOutbox = store.paymentOutbox,
             lastIntent = store.lastIntent,
         )
     }
@@ -207,6 +212,66 @@ class NadiViewModel(private val app: NadiApp) : AndroidViewModel(app) {
         }
     }
 
+    fun refreshPinStatus() = viewModelScope.launch {
+        action {
+            _state.value = _state.value.copy(pinStatus = repo.pinStatus())
+        }
+    }
+
+    fun setupPins(spin: String, bankingPin: String, onDone: () -> Unit) = viewModelScope.launch {
+        action {
+            val status = repo.setupPins(spin, bankingPin)
+            _state.value = _state.value.copy(
+                pinStatus = status,
+                message = "sPIN and banking PIN saved on the server. This app never stores the PIN values.",
+            )
+            onDone()
+        }
+    }
+
+    /** Parse a scanned or pasted AMANATPAY1 payload and pre-fill the note-pay flow. */
+    fun prepareQrPayment(scanned: String) = viewModelScope.launch {
+        action {
+            val payload: AmanatQrPayload = AmanatPayCodec.parse(scanned)
+            _state.value = _state.value.copy(
+                qrPayment = payload,
+                message = "Amanat QR loaded · ${payload.merchant} · ₹${payload.amountPaise / 100}",
+            )
+        }
+    }
+
+    fun clearQrPayment() {
+        _state.value = _state.value.copy(qrPayment = null)
+    }
+
+    fun payWithNotes(amountPaise: Long, noteIds: List<String>, intentRef: String?) = viewModelScope.launch {
+        action {
+            val outcome = repo.payWithNotes(amountPaise, noteIds, intentRef)
+            _state.value = _state.value.copy(
+                spentIds = store.spentIds,
+                paymentOutbox = store.paymentOutbox,
+                lastNotePay = outcome.result,
+            )
+            when {
+                outcome.result != null -> {
+                    val change = outcome.result.changeNoteIds
+                    _state.value = _state.value.copy(
+                        message = "Paid ₹${outcome.result.paidPaise / 100}" +
+                            (outcome.result.receiptRef?.let { " · receipt $it" } ?: "") +
+                            if (change.isEmpty()) "" else " · change note(s) ${change.joinToString(", ")}",
+                    )
+                }
+                outcome.event.failed -> throw IllegalStateException(
+                    outcome.event.error ?: "The server rejected this note payment",
+                )
+                else -> _state.value = _state.value.copy(
+                    message = "Payment queued offline · pending receipt ref ${outcome.event.clientRef}. " +
+                        "It will settle automatically when you reconnect.",
+                )
+            }
+        }
+    }
+
     fun generateCode(merchant: MerchantView, amountPaise: Long, memo: String) = viewModelScope.launch {
         action {
             val result = repo.createPaymentCode(merchant, amountPaise, memo)
@@ -263,11 +328,12 @@ class NadiViewModel(private val app: NadiApp) : AndroidViewModel(app) {
 
     private suspend fun syncQuiet() {
         val result = repo.syncPending()
+        _state.value = _state.value.copy(paymentOutbox = store.paymentOutbox, spentIds = store.spentIds)
         if (result.submitted > 0) {
-            publish(repo.refreshAll())
+            runCatching { publish(repo.refreshAll()) }
             _state.value = _state.value.copy(
                 lastSync = result,
-                message = "Settled ${result.accepted} receipt(s) · ₹${result.settledPaise / 100}" +
+                message = "Settled ${result.accepted} payment(s) · ₹${result.settledPaise / 100}" +
                     (result.refs.firstOrNull()?.let { " · ref $it" } ?: ""),
             )
         }
@@ -279,8 +345,10 @@ class NadiViewModel(private val app: NadiApp) : AndroidViewModel(app) {
             publish(repo.refreshAll())
             _state.value = _state.value.copy(
                 lastSync = result,
+                paymentOutbox = store.paymentOutbox,
+                spentIds = store.spentIds,
                 message = if (result.submitted == 0) {
-                    "No pending receipts to settle"
+                    "No pending payments to settle"
                 } else {
                     "Submitted ${result.submitted} · accepted ${result.accepted} · duplicates ${result.duplicates} · ₹${result.settledPaise / 100} settled"
                 },

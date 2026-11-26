@@ -137,6 +137,24 @@ class BankRepository(context: Context) {
         )
     }
 
+    suspend fun pinStatus(): PinStatus = call { api.pinStatus(authHeader()) }
+
+    suspend fun setupPins(spin: String, bankingPin: String): PinStatus {
+        call { api.setupPins(authHeader(), PinSetupRequest(spin, bankingPin)) }
+        return pinStatus()
+    }
+
+    // The server returns a bare array for payment intents, not a wrapper object.
+    suspend fun paymentRequests(): List<PaymentIntent> = call { api.paymentRequests(authHeader()) }
+
+    suspend fun approvePaymentRequest(id: String, bankingPin: String): PaymentDecisionResponse = call {
+        api.approvePaymentRequest(authHeader(), id, PaymentApprovalRequest(bankingPin))
+    }
+
+    suspend fun rejectPaymentRequest(id: String, reason: String): PaymentDecisionResponse = call {
+        api.rejectPaymentRequest(authHeader(), id, PaymentRejectionRequest(reason))
+    }
+
     suspend fun moneyRequests(): List<MoneyRequest> = call { api.moneyRequests(authHeader()) }.requests
 
     suspend fun createMoneyRequest(accountId: String, amountPaise: Long, reason: String?): MoneyRequest? =

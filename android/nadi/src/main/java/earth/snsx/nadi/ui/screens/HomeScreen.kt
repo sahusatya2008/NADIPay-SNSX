@@ -117,6 +117,7 @@ fun HomeScreen(viewModel: NadiViewModel, navController: NavHostController, state
             NadiSectionHeading(text = "Quick actions")
             val destinations = listOf(
                 "Pay a shop" to "pay",
+                "Pay with notes / QR" to "note-pay",
                 "Load signed notes" to "load",
                 "My notes" to "notes",
                 "Bank link" to "link",

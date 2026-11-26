@@ -83,6 +83,17 @@ fun ProfileScreen(viewModel: NadiViewModel, navController: NavHostController, st
                 enabled = !state.busy,
             ) { Text("Accept offline terms (${state.termsVersion})") }
 
+            Text(text = "Wallet PINS", style = MaterialTheme.typography.titleMedium)
+            Text(
+                text = "sPIN ${if (state.pinStatus?.spinSet == true) "set" else "not set"} · banking PIN ${if (state.pinStatus?.bankingPinSet == true) "set" else "not set"}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedButton(
+                onClick = { navController.navigate("pin-setup") },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Set sPIN & banking PIN") }
+
             Text(text = "KYC (sandbox)", style = MaterialTheme.typography.titleMedium)
             OutlinedTextField(
                 value = pan,
