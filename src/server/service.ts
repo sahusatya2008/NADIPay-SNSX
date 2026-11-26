@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { sha256 } from "../core/canonical.ts";
 import { mintCertificates, verifyCertificate, type Issuer } from "../core/certificate.ts";
 import { verifyValue } from "../core/crypto.ts";
@@ -159,6 +160,7 @@ export function topUp(db: DB, userId: string, amountPaise: number, pin: string) 
   const issuer = getIssuer(db);
   const certs = mintCertificates(issuer, String(user.device_key_id), profile, amountPaise, now(), maxSerial.m + 1);
 
+  const codes: string[] = [];
   db.exec("BEGIN");
   try {
     for (const cert of certs) {
@@ -166,7 +168,19 @@ export function topUp(db: DB, userId: string, amountPaise: number, pin: string) 
         `INSERT INTO notes (id, serial, user_id, payer_key_id, value, profile, issued_at, expires_at, status, cert_json, created_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'available', ?, ?)`,
       ).run(cert.id, cert.serial, userId, String(user.device_key_id), cert.value, profile, cert.issuedAt, cert.expiresAt, JSON.stringify(cert), now());
-      noteEvent(db, cert.id, "ISSUED", { issuer: issuer.keyId, value: cert.value, serial: cert.serial }, userId);
+      // Register a short, unique spendable code alongside the signed note ID
+      // at mint time. Amanat can display/verify either form; both resolve to
+      // the same signed note on this server.
+      let code = `ND${randomBytes(7).toString("hex").toUpperCase()}`;
+      while (db.prepare("SELECT 1 FROM note_codes WHERE code = ?").get(code)) {
+        code = `ND${randomBytes(7).toString("hex").toUpperCase()}`;
+      }
+      db.prepare(
+        `INSERT INTO note_codes (code, note_id, user_id, value, status, issued_at, expires_at, created_at)
+         VALUES (?, ?, ?, ?, 'active', ?, ?, ?)`,
+      ).run(code, cert.id, userId, cert.value, cert.issuedAt, cert.expiresAt, now());
+      codes.push(code);
+      noteEvent(db, cert.id, "ISSUED", { issuer: issuer.keyId, value: cert.value, serial: cert.serial, code }, userId);
     }
     debitBankAccount(db, userId, amountPaise, `TOPUP-${now()}`, "Nadi offline float", String(link.account_id));
     audit(db, userId, "OFFLINE_FLOAT_LOADED", userId, { amountPaise, notes: certs.length, issuer: issuer.keyId });
@@ -184,7 +198,10 @@ export function topUp(db: DB, userId: string, amountPaise: number, pin: string) 
     db.exec("ROLLBACK");
     throw err;
   }
-  return { notes: certs, balancePaise: walletSummary(db, userId).floatPaise };
+  return {
+    notes: certs.map((cert, index) => ({ ...cert, code: codes[index] })),
+    balancePaise: walletSummary(db, userId).floatPaise,
+  };
 }
 
 export function registerTerminal(db: DB, userId: string, name: string, publicKeyB64: string) {
