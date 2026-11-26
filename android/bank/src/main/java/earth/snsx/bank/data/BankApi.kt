@@ -109,7 +109,7 @@ interface BankApiService {
     ): PinSetupResponse
 
     @GET("api/payment-requests")
-    suspend fun paymentRequests(@Header("Authorization") auth: String): List<PaymentIntent>
+    suspend fun paymentRequests(@Header("Authorization") auth: String): PaymentRequestsResponse
 
     @POST("api/payment-requests/{id}/approve")
     suspend fun approvePaymentRequest(

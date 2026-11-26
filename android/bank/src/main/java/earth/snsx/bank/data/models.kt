@@ -229,6 +229,9 @@ data class PaymentApprovalRequest(val bankingPin: String)
 
 data class PaymentRejectionRequest(val reason: String)
 
+/** The app endpoint returns the same `{ "requests": [...] }` envelope as the other list routes. */
+data class PaymentRequestsResponse(val requests: List<PaymentIntent> = emptyList())
+
 data class PaymentDecisionResponse(val ok: Boolean = false, val state: String? = null)
 
 data class OkResponse(val ok: Boolean = false)

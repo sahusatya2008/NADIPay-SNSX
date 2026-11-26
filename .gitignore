@@ -32,3 +32,4 @@ coverage/
 
 # Large binaries are attached to the private GitHub Release, not stored in Git.
 dist/*.apk
+dist/*.apk.idsig
