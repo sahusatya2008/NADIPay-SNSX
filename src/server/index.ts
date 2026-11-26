@@ -74,6 +74,24 @@ import {
   topUp,
   walletSummary,
 } from "./service.ts";
+import {
+  adminNotePayments,
+  adminOfflineOutbox,
+  adminPaymentIntents,
+  adminPinStatus,
+  approvePaymentRequest,
+  createPaymentIntent,
+  getPaymentIntent,
+  integrationNotePayment,
+  listPaymentRequests,
+  payWithNotes,
+  PaymentError,
+  pinStatus,
+  rejectPaymentRequest,
+  setupPins,
+  syncOfflineEvents,
+  verifySpinForPhone,
+} from "./payments.ts";
 
 const PORT = Number(process.env.PORT ?? 8787);
 const HOST = process.env.NADI_HOST ?? "127.0.0.1";
@@ -260,6 +278,20 @@ const handler = async (req: IncomingMessage, res: ServerResponse) => {
       if (req.method === "POST" && path === "/api/amanat/integration/link-requests") {
         return json(res, 201, createLinkRequest(db, await readJson(req)));
       }
+      if (req.method === "POST" && path === "/api/amanat/integration/payment-intents") {
+        return json(res, 201, createPaymentIntent(db, await readJson(req)));
+      }
+      const integrationIntent = path.match(/^\/api\/amanat\/integration\/payment-intents\/([^/]+)$/);
+      if (req.method === "GET" && integrationIntent) {
+        const intent = getPaymentIntent(db, integrationIntent[1]!);
+        return intent ? json(res, 200, intent) : error(res, 404, "payment intent not found");
+      }
+      if (req.method === "POST" && path === "/api/amanat/integration/spin/verify") {
+        return json(res, 200, verifySpinForPhone(db, await readJson(req)));
+      }
+      if (req.method === "POST" && path === "/api/amanat/integration/note-payments") {
+        return json(res, 201, integrationNotePayment(db, await readJson(req)));
+      }
       const cancelIntegration = path.match(/^\/api\/amanat\/integration\/link-requests\/([^/]+)\/cancel$/);
       if (req.method === "POST" && cancelIntegration) {
         return json(res, 200, cancelLinkRequest(db, cancelIntegration[1]!));
@@ -303,6 +335,46 @@ const handler = async (req: IncomingMessage, res: ServerResponse) => {
       if (!user) return;
       const body = await readJson(req);
       return json(res, 200, revokeAppLink(db, String(user.id), appRevoke[1]!, body.provider));
+    }
+
+    // Amanat checkout lives in the authenticated Android app only. No web or
+    // integration route below can record an approval or a bank debit.
+    if (req.method === "GET" && path === "/api/pins/status") {
+      const user = requireUser(req, res);
+      if (!user) return;
+      return json(res, 200, pinStatus(db, String(user.id)));
+    }
+    if (req.method === "POST" && path === "/api/pins/setup") {
+      const user = requireUser(req, res);
+      if (!user) return;
+      return json(res, 200, setupPins(db, String(user.id), await readJson(req)));
+    }
+    if (req.method === "GET" && path === "/api/payment-requests") {
+      const user = requireUser(req, res);
+      if (!user) return;
+      return json(res, 200, listPaymentRequests(db, String(user.id)));
+    }
+    const paymentApprove = path.match(/^\/api\/payment-requests\/([^/]+)\/approve$/);
+    if (req.method === "POST" && paymentApprove) {
+      const user = requireUser(req, res);
+      if (!user) return;
+      return json(res, 200, approvePaymentRequest(db, String(user.id), paymentApprove[1]!, await readJson(req)));
+    }
+    const paymentReject = path.match(/^\/api\/payment-requests\/([^/]+)\/reject$/);
+    if (req.method === "POST" && paymentReject) {
+      const user = requireUser(req, res);
+      if (!user) return;
+      return json(res, 200, rejectPaymentRequest(db, String(user.id), paymentReject[1]!, await readJson(req)));
+    }
+    if (req.method === "POST" && path === "/api/notes/pay") {
+      const user = requireUser(req, res);
+      if (!user) return;
+      return json(res, 201, payWithNotes(db, String(user.id), await readJson(req)));
+    }
+    if (req.method === "POST" && path === "/api/offline/sync") {
+      const user = requireUser(req, res);
+      if (!user) return;
+      return json(res, 200, syncOfflineEvents(db, String(user.id), await readJson(req)));
     }
 
     if (path.startsWith("/api/meta") && req.method === "GET") {
@@ -787,6 +859,14 @@ const handler = async (req: IncomingMessage, res: ServerResponse) => {
         const body = await readJson(req);
         return json(res, 200, decideMoneyRequest(db, moneyDecisionMatch[1]!, adminId, moneyDecisionMatch[2] === "approve", body.note ? String(body.note) : undefined));
       }
+
+      // Amanat checkout oversight is strictly read-only: decisions and PINs
+      // stay in the authenticated Android app.
+      if (path === "/api/admin/payment-intents" && req.method === "GET") return json(res, 200, adminPaymentIntents(db));
+      if (path === "/api/admin/note-payments" && req.method === "GET") return json(res, 200, adminNotePayments(db));
+      if (path === "/api/admin/offline-outbox" && req.method === "GET") return json(res, 200, adminOfflineOutbox(db));
+      if (path === "/api/admin/pin-status" && req.method === "GET") return json(res, 200, adminPinStatus(db));
+
       if (path === "/api/admin/audit" && req.method === "GET") return json(res, 200, { audit: adminAudit(db) });
       if (path === "/api/admin/config" && req.method === "GET") return json(res, 200, { config: adminConfig(db) });
       if (path === "/api/admin/config" && req.method === "POST") {
@@ -820,7 +900,8 @@ const handler = async (req: IncomingMessage, res: ServerResponse) => {
     if (req.method === "GET" && serveStatic(res, path)) return;
     return error(res, 404, "not found");
   } catch (err) {
-    return error(res, 400, err instanceof Error ? err.message : "request failed");
+    const status = err instanceof PaymentError ? err.status : 400;
+    return error(res, status, err instanceof Error ? err.message : "request failed");
   }
 };
 

@@ -8,7 +8,7 @@
   <meta name="description" content="Nadi Pay admin control room: users, transactions, digital notes, note tracking, risk flags, disputes, settlements, SNSX bank links and audit trail." />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" href="/assets/logo.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="/css/admin.css?v=20261125e" />
+  <link rel="stylesheet" href="/css/admin.css?v=20261126a" />
 </head>
 <body>
   <div class="admin-ambient" aria-hidden="true"><span></span><span></span></div>
@@ -66,6 +66,10 @@
         <button class="rail-item" data-page="bank-links"><span class="ri-icon">⤳</span><span>Bank links</span></button>
         <button class="rail-item" data-page="bank-link-requests"><span class="ri-icon">⇄</span><span>Link requests</span><span class="ri-badge" id="count-link-requests"></span></button>
         <button class="rail-item" data-page="bank-requests"><span class="ri-icon">⊕</span><span>Money requests</span><span class="ri-badge" id="count-money-requests"></span></button>
+        <button class="rail-item" data-page="payment-intents"><span class="ri-icon">⇥</span><span>Checkout intents</span></button>
+        <button class="rail-item" data-page="note-payments"><span class="ri-icon">⌁</span><span>Note payments</span></button>
+        <button class="rail-item" data-page="offline-outbox"><span class="ri-icon">⇅</span><span>Offline outbox</span></button>
+        <button class="rail-item" data-page="pin-status"><span class="ri-icon">⚿</span><span>Checkout PINs</span></button>
         <button class="rail-item" data-page="audit"><span class="ri-icon">⌘</span><span>Audit trail</span></button>
         <button class="rail-item" data-page="config"><span class="ri-icon">⚙</span><span>Configuration</span></button>
       </nav>
@@ -112,6 +116,6 @@
     </div>
   </div>
 
-  <script type="module" src="/js/admin.js?v=20261125e"></script>
+  <script type="module" src="/js/admin.js?v=20261126a"></script>
 </body>
 </html>

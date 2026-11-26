@@ -103,6 +103,10 @@ const A = {
   bankLinks: [],
   bankLinkRequests: [],
   moneyRequests: { rows: [], status: "pending" },
+  paymentIntents: { intents: [], audit: [] },
+  notePayments: { payments: [], audit: [] },
+  offlineOutbox: { events: [], audit: [] },
+  pinStatus: { pins: [], audit: [] },
   audit: [],
   config: [],
   loading: false,
@@ -126,6 +130,10 @@ const TITLES = {
   "bank-links": ["SNSX Bank", "Nadi Pay linkages"],
   "bank-link-requests": ["SNSX Bank", "Pending link approvals"],
   "bank-requests": ["SNSX Bank", "Requested money add"],
+  "payment-intents": ["Amanat checkout", "Payment intents & decisions"],
+  "note-payments": ["Amanat checkout", "Note-backed settlements"],
+  "offline-outbox": ["Amanat checkout", "Offline reconnect outbox"],
+  "pin-status": ["Amanat checkout", "Checkout PIN status"],
   audit: ["Governance", "Audit trail"],
   config: ["Rail settings", "Configuration"],
 };
@@ -269,6 +277,10 @@ async function refresh(announce = false) {
     else if (A.page === "bank-links") await loadBankLinks();
     else if (A.page === "bank-link-requests") await loadBankLinkRequests();
     else if (A.page === "bank-requests") await loadMoneyRequests();
+    else if (A.page === "payment-intents") await loadPaymentIntents();
+    else if (A.page === "note-payments") await loadNotePayments();
+    else if (A.page === "offline-outbox") await loadOfflineOutbox();
+    else if (A.page === "pin-status") await loadPinStatus();
     else if (A.page === "audit") await loadAudit();
     else if (A.page === "config") await loadConfig();
     A.lastRefresh = Date.now();
@@ -1456,6 +1468,163 @@ function renderMoneyRequests() {
       },
     });
   }));
+}
+
+/* ── Amanat checkout · read-only oversight ──────────────────── */
+const checkoutPill = (state) => {
+  const key = String(state ?? "").toUpperCase();
+  const cls = ["PAID", "APPROVED", "SETTLED", "APPLIED", "ACCEPTED"].includes(key)
+    ? "active"
+    : ["PENDING_APPROVAL", "PROCESSING", "PENDING"].includes(key)
+      ? "pending"
+      : ["REJECTED", "FAILED", "EXPIRED", "NO_MATCH", "DECLINED"].includes(key)
+        ? "suspended"
+        : "neutral";
+  return `<span class="pill ${cls}">${esc(key.replaceAll("_", " "))}</span>`;
+};
+
+const checkoutAudit = (rows, title) => `
+  <div class="drawer-section" style="margin-top:18px"><h3>${esc(title)} · ${rows.length}</h3>
+    <div class="mini-list">${rows.length ? rows.map((a) => `
+      <div class="mini-row"><div><b>${esc(String(a.action).replaceAll("_", " "))}</b><span>${esc(a.actor ?? a.source ?? "system")} · ${esc(JSON.stringify(a.detail ?? {}))}</span></div><span>${dt(a.createdAt)}</span></div>`).join("") : `<div class="mini-row"><span>No events recorded</span></div>`}</div>
+  </div>`;
+
+const READ_ONLY_NOTICE = (text) => `<div class="notice" style="margin-bottom:12px;font-size:10.5px;color:var(--muted);line-height:1.55">Read-only · ${esc(text)} Decisions and PINs stay in the authenticated Android apps. This is RBI sandbox data, not real money.</div>`;
+
+async function loadPaymentIntents() {
+  const data = await api.get("/api/admin/payment-intents");
+  A.paymentIntents = data;
+  renderPaymentIntents();
+}
+
+function renderPaymentIntents() {
+  const d = A.paymentIntents;
+  const paid = d.intents.filter((i) => i.state === "PAID").length;
+  const pending = d.intents.filter((i) => i.state === "PENDING_APPROVAL").length;
+  $("#admin-view").innerHTML = `
+    ${READ_ONLY_NOTICE("Amanat can request a payment; only the matching app can approve it.")}
+    <div class="kpi-row" style="grid-template-columns:repeat(3,1fr)">
+      <div class="stat"><div class="label">Intents tracked</div><div class="value">${d.intents.length}</div><div class="foot">last 300 checkout requests</div></div>
+      <div class="stat teal"><div class="label">Paid</div><div class="value">${paid}</div><div class="foot">bank or note settlement</div></div>
+      <div class="stat saffron"><div class="label">Awaiting app</div><div class="value">${pending}</div><div class="foot">no web approval path exists</div></div>
+    </div>
+    <div class="panel"><div class="table-scroll"><table class="data-table">
+      <thead><tr><th>Intent</th><th>Payer</th><th>Mode</th><th class="right">Amount</th><th>State</th><th>Approval / receipt</th><th>Source</th><th>Created</th><th>Paid / expires</th></tr></thead>
+      <tbody>${d.intents.length ? d.intents.map((i) => `
+        <tr>
+          <td><span class="id">${esc(i.intentRef)}</span><div class="sub">${esc(i.holderName ?? i.payerName ?? "—")}</div></td>
+          <td><span class="sub">${esc(i.phoneMasked ?? "—")}<div class="mono" style="font-size:9px">${esc(i.nadiUserId ?? "unmatched")}</div></span></td>
+          <td><span class="pill neutral">${esc(i.mode)}</span></td>
+          <td class="right amount">${inr(i.amountPaise)}</td>
+          <td>${checkoutPill(i.state)}</td>
+          <td><span class="id">${esc(i.approvalRef ?? i.receiptRef ?? "—")}</span>${i.reason ? `<div class="sub">${esc(i.reason)}</div>` : ""}</td>
+          <td><span class="pill neutral">${esc(i.source)}</span></td>
+          <td><span class="sub">${dt(i.createdAt)}</span></td>
+          <td><span class="sub">${dt(i.paidAt ?? i.expiresAt)}</span></td>
+        </tr>`).join("") : `<tr><td colspan="9"><div class="empty-state"><div class="glyph">⇥</div><h4>No checkout intents yet</h4><p>Requests raised by Amanat appear here as soon as they are created.</p></div></td></tr>`}</tbody>
+    </table></div></div>
+    <div class="panel" style="margin-top:12px"><div class="panel-head"><div><h2>Decision trail</h2><div class="sub">Append-only checkout events</div></div></div><div class="panel-body">${checkoutAudit(d.audit, "Events")}</div></div>`;
+}
+
+async function loadNotePayments() {
+  const data = await api.get("/api/admin/note-payments");
+  A.notePayments = data;
+  renderNotePayments();
+}
+
+function renderNotePayments() {
+  const d = A.notePayments;
+  const paidPaise = d.payments.reduce((s, p) => s + Number(p.paidPaise || 0), 0);
+  $("#admin-view").innerHTML = `
+    ${READ_ONLY_NOTICE("Note codes are masked; exact change is minted as fresh signed notes.")}
+    <div class="kpi-row" style="grid-template-columns:repeat(3,1fr)">
+      <div class="stat teal"><div class="label">Settled value</div><div class="value">${compact(paidPaise)}</div><div class="foot">0% Amanat platform fee on UPI</div></div>
+      <div class="stat"><div class="label">Note payments</div><div class="value">${d.payments.length}</div><div class="foot">all amounts in integer paise</div></div>
+      <div class="stat saffron"><div class="label">Change returned</div><div class="value">${compact(d.payments.reduce((s, p) => s + Number(p.changePaise || 0), 0))}</div><div class="foot">Rs 100 / 200 / 500 notes only</div></div>
+    </div>
+    <div class="panel"><div class="table-scroll"><table class="data-table">
+      <thead><tr><th>Payment</th><th>Intent</th><th>Payer</th><th class="right">Amount</th><th class="right">Change</th><th>Note codes</th><th>Receipt</th><th>State</th><th>Source</th><th>Settled</th></tr></thead>
+      <tbody>${d.payments.length ? d.payments.map((p) => `
+        <tr>
+          <td><span class="id">${esc(p.id)}</span></td>
+          <td><span class="id">${esc(p.intentRef)}</span><div class="sub">${esc(p.idempotencyKeyMasked ?? "")}</div></td>
+          <td><span class="name">${esc(p.userName ?? "—")}</span><div class="sub">${esc(p.phoneMasked ?? "—")}</div></td>
+          <td class="right amount">${inr(p.paidPaise)}</td>
+          <td class="right amount">${inr(p.changePaise)}</td>
+          <td><span class="sub mono" style="font-size:9px">${esc((p.noteCodesMasked ?? []).join(", ") || "—")}${p.changeNoteIdsMasked?.length ? ` → ${esc(p.changeNoteIdsMasked.join(", "))}` : ""}</span></td>
+          <td><span class="id">${esc(p.receiptRef)}</span></td>
+          <td>${checkoutPill(p.state)}</td>
+          <td><span class="pill neutral">${esc(p.source)}</span></td>
+          <td><span class="sub">${dt(p.settledAt)}</span></td>
+        </tr>`).join("") : `<tr><td colspan="10"><div class="empty-state"><div class="glyph">⌁</div><h4>No note payments yet</h4><p>Settlements from the app, integration and offline sync appear here.</p></div></td></tr>`}</tbody>
+    </table></div></div>
+    <div class="panel" style="margin-top:12px"><div class="panel-head"><div><h2>Settlement trail</h2><div class="sub">Append-only note payment events</div></div></div><div class="panel-body">${checkoutAudit(d.audit, "Events")}</div></div>`;
+}
+
+async function loadOfflineOutbox() {
+  const data = await api.get("/api/admin/offline-outbox");
+  A.offlineOutbox = data;
+  renderOfflineOutbox();
+}
+
+function renderOfflineOutbox() {
+  const d = A.offlineOutbox;
+  const failed = d.events.filter((e) => e.state === "FAILED").length;
+  $("#admin-view").innerHTML = `
+    ${READ_ONLY_NOTICE("Offline events are applied once; replays are recorded without settling again.")}
+    <div class="kpi-row" style="grid-template-columns:repeat(3,1fr)">
+      <div class="stat"><div class="label">Events tracked</div><div class="value">${d.events.length}</div><div class="foot">last 300 reconnect events</div></div>
+      <div class="stat teal"><div class="label">Applied</div><div class="value">${d.events.filter((e) => e.state === "APPLIED").length}</div><div class="foot">idempotent replay safe</div></div>
+      <div class="stat ${failed ? "danger" : ""}"><div class="label">Failed</div><div class="value">${failed}</div><div class="foot">retained for investigation</div></div>
+    </div>
+    <div class="panel"><div class="table-scroll"><table class="data-table">
+      <thead><tr><th>Event id</th><th>Kind</th><th>State</th><th>Intent</th><th>User</th><th>Payload keys</th><th>Error</th><th>Created</th><th>Applied</th></tr></thead>
+      <tbody>${d.events.length ? d.events.map((e) => `
+        <tr>
+          <td><span class="id">${esc(e.eventId)}</span><div class="sub mono" style="font-size:9px">${esc(e.id)}</div></td>
+          <td><span class="pill neutral">${esc(e.kind)}</span></td>
+          <td>${checkoutPill(e.state)}</td>
+          <td><span class="id">${esc(e.intentRef ?? "—")}</span></td>
+          <td><span class="sub mono" style="font-size:9px">${esc(e.userId ?? "—")}</span></td>
+          <td><span class="sub mono" style="font-size:9px">${esc((e.payloadKeys ?? []).join(", ") || "—")}</span></td>
+          <td><span class="sub">${esc(e.error ?? "—")}</span></td>
+          <td><span class="sub">${dt(e.createdAt)}</span></td>
+          <td><span class="sub">${dt(e.appliedAt)}</span></td>
+        </tr>`).join("") : `<tr><td colspan="9"><div class="empty-state"><div class="glyph">⇅</div><h4>Outbox is clear</h4><p>Reconnect events from the Android app appear here.</p></div></td></tr>`}</tbody>
+    </table></div></div>
+    <div class="panel" style="margin-top:12px"><div class="panel-head"><div><h2>Sync trail</h2><div class="sub">Append-only offline events</div></div></div><div class="panel-body">${checkoutAudit(d.audit, "Events")}</div></div>`;
+}
+
+async function loadPinStatus() {
+  const data = await api.get("/api/admin/pin-status");
+  A.pinStatus = data;
+  renderPinStatus();
+}
+
+function renderPinStatus() {
+  const d = A.pinStatus;
+  $("#admin-view").innerHTML = `
+    ${READ_ONLY_NOTICE("Only setup state and lock windows are shown. Raw PINs, hashes and salts are never exposed.")}
+    <div class="kpi-row" style="grid-template-columns:repeat(3,1fr)">
+      <div class="stat"><div class="label">PIN records</div><div class="value">${d.pins.length}</div><div class="foot">checkout factors only</div></div>
+      <div class="stat teal"><div class="label">sPIN set</div><div class="value">${d.pins.filter((p) => p.spinSet).length}</div><div class="foot">starts the Amanat flow</div></div>
+      <div class="stat saffron"><div class="label">Banking PIN set</div><div class="value">${d.pins.filter((p) => p.bankingPinSet).length}</div><div class="foot">verified in the app before debit</div></div>
+    </div>
+    <div class="panel"><div class="table-scroll"><table class="data-table">
+      <thead><tr><th>Account</th><th>Mobile</th><th>sPIN</th><th>Banking PIN</th><th class="right">sPIN failures</th><th class="right">Banking failures</th><th>Locked until</th><th>Updated</th></tr></thead>
+      <tbody>${d.pins.length ? d.pins.map((p) => `
+        <tr>
+          <td><span class="name">${esc(p.userName ?? "—")}</span><div class="sub mono" style="font-size:9px">${esc(p.userId)}</div></td>
+          <td><span class="sub">${esc(p.phoneMasked ?? "—")}</span></td>
+          <td>${p.spinSet ? `<span class="pill active">set</span>` : `<span class="pill neutral">not set</span>`}</td>
+          <td>${p.bankingPinSet ? `<span class="pill active">set</span>` : `<span class="pill neutral">not set</span>`}</td>
+          <td class="right tabular">${p.spinFailureCount ?? 0}</td>
+          <td class="right tabular">${p.bankingFailureCount ?? 0}</td>
+          <td><span class="sub">${dt(p.lockedUntil)}</span></td>
+          <td><span class="sub">${dt(p.updatedAt)}</span></td>
+        </tr>`).join("") : `<tr><td colspan="8"><div class="empty-state"><div class="glyph">⚿</div><h4>No checkout PINs set</h4><p>Setup events from the Android app appear here.</p></div></td></tr>`}</tbody>
+    </table></div></div>
+    <div class="panel" style="margin-top:12px"><div class="panel-head"><div><h2>PIN trail</h2><div class="sub">Five failures lock a factor for 15 minutes</div></div></div><div class="panel-body">${checkoutAudit(d.audit, "Events")}</div></div>`;
 }
 
 /* ── Audit ───────────────────────────────────────────────────── */

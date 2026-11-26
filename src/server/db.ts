@@ -304,6 +304,133 @@ export function migrate(db: DB): void {
     CREATE UNIQUE INDEX IF NOT EXISTS idx_amanat_links_active
       ON amanat_links(amanat_user_id, provider, COALESCE(account_id, nadi_user_id))
       WHERE status = 'active';
+
+    -- Checkout extension. Forward-only: existing tables and columns are never
+    -- rewritten. Every amount below is integer paise and every record is
+    -- sandbox-only (no real money, no real bank connection).
+    CREATE TABLE IF NOT EXISTS payment_pins (
+      user_id TEXT PRIMARY KEY,
+      spin_hash TEXT NOT NULL,
+      spin_salt TEXT NOT NULL,
+      banking_hash TEXT NOT NULL,
+      banking_salt TEXT NOT NULL,
+      banking_fail_count INTEGER NOT NULL DEFAULT 0,
+      banking_fail_reset_at INTEGER,
+      banking_locked_until INTEGER,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
+
+    -- sPIN failures are tracked by phone so an unmatched phone cannot be used
+    -- to probe the sPIN verifier without hitting the same throttle.
+    CREATE TABLE IF NOT EXISTS payment_pin_failures (
+      phone TEXT PRIMARY KEY,
+      count INTEGER NOT NULL DEFAULT 0,
+      reset_at INTEGER NOT NULL,
+      locked_until INTEGER
+    );
+
+    CREATE TABLE IF NOT EXISTS payment_intents (
+      id TEXT PRIMARY KEY,
+      intent_ref TEXT NOT NULL UNIQUE,
+      nadi_user_id TEXT,
+      phone TEXT NOT NULL,
+      mode TEXT NOT NULL,
+      amount INTEGER NOT NULL,
+      payer_name TEXT,
+      merchant_name TEXT,
+      state TEXT NOT NULL,
+      approval_ref TEXT UNIQUE,
+      reason TEXT,
+      note_ids TEXT,
+      receipt_ref TEXT,
+      paid_at INTEGER,
+      change_note_ids TEXT,
+      idempotency_key TEXT,
+      source TEXT NOT NULL DEFAULT 'INTEGRATION',
+      expires_at INTEGER NOT NULL,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
+
+    -- A note code is a bearer reference to one signed digital note. Exactly
+    -- one active code may point at a note; spent codes are never reused.
+    CREATE TABLE IF NOT EXISTS note_codes (
+      code TEXT PRIMARY KEY,
+      note_id TEXT NOT NULL UNIQUE,
+      user_id TEXT NOT NULL,
+      value INTEGER NOT NULL,
+      status TEXT NOT NULL DEFAULT 'active',
+      issued_at INTEGER NOT NULL,
+      expires_at INTEGER NOT NULL,
+      spent_at INTEGER,
+      payment_id TEXT,
+      created_at INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS note_payments (
+      id TEXT PRIMARY KEY,
+      intent_ref TEXT NOT NULL,
+      idempotency_key TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      amount INTEGER NOT NULL,
+      paid_amount INTEGER NOT NULL,
+      note_ids TEXT NOT NULL,
+      change_note_ids TEXT NOT NULL,
+      change_paise INTEGER NOT NULL,
+      payment_id TEXT NOT NULL,
+      receipt_ref TEXT NOT NULL,
+      state TEXT NOT NULL DEFAULT 'PAID',
+      source TEXT NOT NULL,
+      settled_at INTEGER NOT NULL,
+      created_at INTEGER NOT NULL,
+      UNIQUE (intent_ref, idempotency_key)
+    );
+
+    CREATE TABLE IF NOT EXISTS bank_payments (
+      id TEXT PRIMARY KEY,
+      intent_ref TEXT,
+      user_id TEXT NOT NULL,
+      account_id TEXT,
+      amount INTEGER NOT NULL,
+      kind TEXT NOT NULL,
+      reference TEXT NOT NULL,
+      status TEXT NOT NULL,
+      created_at INTEGER NOT NULL
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_bank_payments_intent
+      ON bank_payments(intent_ref) WHERE intent_ref IS NOT NULL;
+
+    CREATE TABLE IF NOT EXISTS offline_outbox (
+      id TEXT PRIMARY KEY,
+      event_id TEXT NOT NULL UNIQUE,
+      kind TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      intent_ref TEXT,
+      state TEXT NOT NULL,
+      error TEXT,
+      payload_json TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      applied_at INTEGER
+    );
+
+    CREATE TABLE IF NOT EXISTS payment_audit (
+      id TEXT PRIMARY KEY,
+      intent_ref TEXT,
+      user_id TEXT,
+      source TEXT NOT NULL,
+      action TEXT NOT NULL,
+      detail TEXT NOT NULL,
+      created_at INTEGER NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_payment_intents_user ON payment_intents(nadi_user_id, state, created_at);
+    CREATE INDEX IF NOT EXISTS idx_payment_intents_state ON payment_intents(state, expires_at);
+    CREATE INDEX IF NOT EXISTS idx_note_codes_user ON note_codes(user_id, status);
+    CREATE INDEX IF NOT EXISTS idx_note_payments_user ON note_payments(user_id, created_at);
+    CREATE INDEX IF NOT EXISTS idx_offline_outbox_user ON offline_outbox(user_id, created_at);
+    CREATE INDEX IF NOT EXISTS idx_payment_audit_intent ON payment_audit(intent_ref, created_at);
   `);
 
   const alertColumns = db.prepare("PRAGMA table_info(alerts)").all() as { name: string }[];
