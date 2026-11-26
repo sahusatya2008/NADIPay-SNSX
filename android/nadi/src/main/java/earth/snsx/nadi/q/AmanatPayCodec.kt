@@ -30,6 +30,7 @@ object AmanatPayCodec {
         require(amountPaise > 0) { "Amanat QR amount must be positive" }
         val mode = NadiJson.string(map, "mode") ?: "QR"
         require(mode.equals("QR", ignoreCase = true)) { "Only Amanat QR checkout is supported here" }
-        return AmanatQrPayload(slug = slug, amountPaise = amountPaise, merchant = merchant, mode = mode)
+        val intentRef = NadiJson.string(map, "intentRef")?.trim().orEmpty()
+        return AmanatQrPayload(slug = slug, amountPaise = amountPaise, merchant = merchant, mode = mode, intentRef = intentRef)
     }
 }

@@ -52,7 +52,7 @@ fun NotePayScreen(viewModel: NadiViewModel, navController: NavHostController, st
         mutableStateOf(qrPayment?.amountPaise?.takeIf { it > 0 }?.let { (it / 100).toString() } ?: "")
     }
     var qrText by remember { mutableStateOf("") }
-    var intentRef by remember { mutableStateOf("") }
+    var intentRef by remember(qrPayment) { mutableStateOf(qrPayment?.intentRef.orEmpty()) }
     var noteCode by remember { mutableStateOf("") }
     var codeError by remember { mutableStateOf<String?>(null) }
     var selectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }

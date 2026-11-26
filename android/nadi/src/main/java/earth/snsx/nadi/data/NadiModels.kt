@@ -173,6 +173,8 @@ data class AmanatQrPayload(
     val amountPaise: Long = 0,
     val merchant: String = "",
     val mode: String = "QR",
+    /** Present on a live checkout QR: settle this exact Amanat intent. */
+    val intentRef: String = "",
 )
 
 data class BankLinkAccountView(
